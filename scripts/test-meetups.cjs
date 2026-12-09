@@ -12,17 +12,18 @@ const output = mkdtempSync(path.join(tmpdir(), 'hokie-trade-tests-'));
 
 // Only pure modules are compiled here. Rendering .tsx components would require
 // the React Native preset, which the prototype deliberately does not install.
-const modules = ['model', 'meetingView', 'viewState'];
+const modules = ['meetups/model', 'meetups/meetingView', 'meetups/viewState', 'listings/model'];
 
 try {
   const program = ts.createProgram(
-    modules.map(name => path.join(root, `src/meetups/${name}.ts`)),
+    modules.map(name => path.join(root, `src/${name}.ts`)),
     {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.CommonJS,
       strict: true,
       skipLibCheck: true,
       types: [],
+      rootDir: path.join(root, 'src'),
       outDir: output,
     },
   );
@@ -38,15 +39,16 @@ try {
     assert.equal(program.emit().emitSkipped, false);
     const result = spawnSync(
       process.execPath,
-      ['--test', 'tests/meetups.test.cjs', 'tests/meeting-tab.test.cjs'],
+      ['--test', 'tests/meetups.test.cjs', 'tests/meeting-tab.test.cjs', 'tests/listings.test.cjs', 'tests/listing-management.test.cjs'],
       {
         cwd: root,
         stdio: 'inherit',
         env: {
           ...process.env,
-          HOKIE_MEETUP_MODEL: path.join(output, 'model.js'),
-          HOKIE_MEETING_VIEW: path.join(output, 'meetingView.js'),
-          HOKIE_VIEW_STATE: path.join(output, 'viewState.js'),
+          HOKIE_MEETUP_MODEL: path.join(output, 'meetups/model.js'),
+          HOKIE_MEETING_VIEW: path.join(output, 'meetups/meetingView.js'),
+          HOKIE_VIEW_STATE: path.join(output, 'meetups/viewState.js'),
+          HOKIE_LISTING_MODEL: path.join(output, 'listings/model.js'),
         },
       },
     );
