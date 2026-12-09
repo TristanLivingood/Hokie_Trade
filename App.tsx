@@ -6,21 +6,17 @@ import {
 import MeetupChat, { chatId } from './src/meetups/MeetupChat';
 import { conversationReducer, createConversation } from './src/meetups/model';
 import type { Conversation, ConversationAction, Participant } from './src/meetups/model';
+import ListingForm from './src/listings/ListingForm';
+import {
+  browseListings, categoryLabel, conditionLabel, createListing, deleteListing,
+  draftFromListing, filterListings, isOwner, isSold, setListingSold, updateListing,
+} from './src/listings/model';
+import type { Listing, ListingDraft } from './src/listings/model';
 
-type Listing = {
-  id: number;
-  emoji: string;
-  title: string;
-  course: string;
-  price: number;
-  seller: string;
-  desc: string;
-};
-
-const listings: Listing[] = [
-  { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester, no highlighting, matches current edition.' },
-  { id: 1, emoji: '🛋️', title: 'Mini Fridge — dorm size', course: '', price: 60, seller: 'Maria Lopez', desc: '3.2 cu ft, barely used, pickup near West AJ.' },
-  { id: 2, emoji: '📐', title: 'MATH 2114 Notes + Old Exams', course: 'MATH 2114', price: 15, seller: 'Sam Patel', desc: 'Full semester of notes plus two practice exams, PDF delivery.' },
+const initialListings: Listing[] = [
+  { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester, no highlighting, matches current edition.', category: 'textbook', condition: 'good' },
+  { id: 1, emoji: '🛋️', title: 'Mini Fridge — dorm size', course: '', price: 60, seller: 'Maria Lopez', desc: '3.2 cu ft, barely used, pickup near West AJ.', category: 'dorm', condition: 'like-new' },
+  { id: 2, emoji: '📐', title: 'MATH 2114 Notes + Old Exams', course: 'MATH 2114', price: 15, seller: 'Sam Patel', desc: 'Full semester of notes plus two practice exams, PDF delivery.', category: 'service' },
 ];
 
 type Screen = 'login' | 'verify' | 'browse' | 'detail' | 'thread' | 'rating';
@@ -31,9 +27,14 @@ export default function App() {
   const [emailError, setEmailError] = useState('');
   const [code, setCode] = useState('');
   const [query, setQuery] = useState('');
-  const [activeListing, setActiveListing] = useState<Listing | null>(null);
+  const [listings, setListings] = useState<Listing[]>(initialListings);
+  const [form, setForm] = useState<'closed' | 'create' | 'edit'>('closed');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Store the id, not a copy, so edits and status changes show on the detail screen.
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const activeListing = listings.find(l => l.id === activeId) ?? null;
   const [conversations, setConversations] = useState<Record<number, Conversation>>(() =>
-    Object.fromEntries(listings.map(listing => [listing.id, createConversation()]))
+    Object.fromEntries(initialListings.map(listing => [listing.id, createConversation()]))
   );
   const replyTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const [rating, setRating] = useState(0);
@@ -46,18 +47,47 @@ export default function App() {
   const updateConversation = (listingId: number, action: ConversationAction) => {
     setConversations(previous => ({
       ...previous,
-      [listingId]: conversationReducer(previous[listingId], action),
+      [listingId]: conversationReducer(previous[listingId] ?? createConversation(), action),
     }));
   };
 
-  const filtered = listings.filter(l =>
-    !query ||
-    l.course.toLowerCase().includes(query.toLowerCase()) ||
-    l.title.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = filterListings(browseListings(listings, email), query);
+
+  // Returns field errors to the form, or closes it after saving.
+  const submitListing = (draft: ListingDraft) => {
+    if (form === 'edit' && activeListing) {
+      const result = updateListing(listings, activeListing.id, draft, email);
+      if (!result.ok) return result.errors;
+      setListings(result.listings);
+      setForm('closed');
+      return;
+    }
+    const result = createListing(listings, draft, email);
+    if (!result.ok) return result.errors;
+    setListings(result.listings);
+    setConversations(previous => ({ ...previous, [result.listing.id]: createConversation() }));
+    setForm('closed');
+  };
+
+  const toggleSold = (listing: Listing) => {
+    const result = setListingSold(listings, listing.id, !isSold(listing), email);
+    if (result.ok) setListings(result.listings);
+  };
+
+  const removeListing = (listing: Listing) => {
+    const result = deleteListing(listings, listing.id, email);
+    if (!result.ok) return;
+    setListings(result.listings);
+    // Drop its conversation too, so a future listing can never inherit it.
+    setConversations(({ [listing.id]: _removed, ...rest }) => rest);
+    setConfirmingDelete(false);
+    setActiveId(null);
+    setScreen('browse');
+  };
 
   const openListing = (l: Listing) => {
-    setActiveListing(l);
+    setActiveId(l.id);
+    setConfirmingDelete(false);
     setScreen('detail');
   };
 
@@ -146,8 +176,12 @@ export default function App() {
   if (screen === 'browse') {
     return (
       <SafeAreaView style={styles.browseContainer}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, styles.topbarRow]}>
           <Text style={styles.wordmarkSmall}>Hokie<Text style={{ color: '#F2A65A' }}>Trade</Text></Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sell an item"
+            style={styles.sellBtn} onPress={() => setForm('create')}>
+            <Text style={styles.sellBtnText}>+ Sell</Text>
+          </TouchableOpacity>
         </View>
         <View style={{ padding: 20, flex: 1 }}>
           <TextInput
@@ -157,24 +191,37 @@ export default function App() {
             onChangeText={setQuery}
           />
           <ScrollView style={{ marginTop: 16 }}>
+            {filtered.length === 0 ? (
+              <Text style={styles.emptyText}>No listings match “{query}”. Try another course number.</Text>
+            ) : null}
             {filtered.map(l => (
-              <TouchableOpacity key={l.id} style={styles.card} onPress={() => openListing(l)}>
+              <TouchableOpacity key={l.id} style={[styles.card, isSold(l) && styles.cardSold]} onPress={() => openListing(l)}>
                 <Text style={{ fontSize: 28 }}>{l.emoji}</Text>
                 <View style={{ marginLeft: 12, flex: 1 }}>
+                  {isOwner(l, email) || isSold(l) ? (
+                    <View style={styles.tagRow}>
+                      {isOwner(l, email) ? <Text style={styles.tagOwn}>Your listing</Text> : null}
+                      {isSold(l) ? <Text style={styles.tagSold}>SOLD</Text> : null}
+                    </View>
+                  ) : null}
                   <Text style={styles.cardTitle}>{l.title}</Text>
-                  <Text style={styles.cardMeta}>{l.seller}</Text>
-                  <Text style={styles.cardPrice}>${l.price}</Text>
+                  <Text style={styles.cardMeta}>
+                    {[l.course, categoryLabel(l.category), l.seller].filter(Boolean).join(' · ')}
+                  </Text>
+                  <Text style={styles.cardPrice}>{formatPrice(l.price)}</Text>
                 </View>
               </TouchableOpacity>
             ))}
           </ScrollView>
         </View>
+        {form === 'create' ? <ListingForm onClose={() => setForm('closed')} onSubmit={submitListing} /> : null}
       </SafeAreaView>
     );
   }
 
   // ---------- DETAIL ----------
   if (screen === 'detail' && activeListing) {
+    const owner = isOwner(activeListing, email);
     return (
       <SafeAreaView style={styles.browseContainer}>
         <View style={styles.topbar}>
@@ -182,11 +229,20 @@ export default function App() {
             <Text style={styles.backArrow}>← Back</Text>
           </TouchableOpacity>
         </View>
-        <View style={{ padding: 20 }}>
+        <ScrollView contentContainerStyle={{ padding: 20 }}>
           <Text style={{ fontSize: 64, textAlign: 'center', marginBottom: 16 }}>{activeListing.emoji}</Text>
+          {isSold(activeListing) ? (
+            <Text accessibilityRole="text" style={styles.soldBanner}>
+              Marked as sold · {owner ? 'hidden from other students' : 'no longer available'}
+            </Text>
+          ) : null}
           <Text style={styles.detailTitle}>{activeListing.title}</Text>
-          <Text style={styles.detailPrice}>${activeListing.price}</Text>
-          <Text style={styles.detailDesc}>{activeListing.desc}</Text>
+          <Text style={styles.detailPrice}>{formatPrice(activeListing.price)}</Text>
+          <Text style={styles.cardMeta}>
+            {[activeListing.course, categoryLabel(activeListing.category), conditionLabel(activeListing.condition)]
+              .filter(Boolean).join(' · ')}
+          </Text>
+          {activeListing.desc ? <Text style={[styles.detailDesc, { marginTop: 8 }]}>{activeListing.desc}</Text> : null}
           <View style={styles.sellerRow}>
             <View style={styles.avatar}>
               <Text style={{ color: '#FBF6F1', fontWeight: '800' }}>
@@ -198,10 +254,42 @@ export default function App() {
               <Text style={{ color: '#6A5750', fontSize: 13 }}>✓ Verified @vt.edu</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.btn} onPress={() => setScreen('thread')}>
-            <Text style={styles.btnText}>Contact Seller</Text>
-          </TouchableOpacity>
-        </View>
+          {owner ? (
+            <View>
+              <Text style={styles.ownerLabel}>MANAGE YOUR LISTING</Text>
+              <TouchableOpacity accessibilityRole="button" style={styles.btn} onPress={() => setForm('edit')}>
+                <Text style={styles.btnText}>Edit listing</Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={styles.btnOutline} onPress={() => toggleSold(activeListing)}>
+                <Text style={styles.btnOutlineText}>{isSold(activeListing) ? 'Mark as available again' : 'Mark as sold'}</Text>
+              </TouchableOpacity>
+              {confirmingDelete ? (
+                <View accessibilityRole="alert" style={styles.confirmBox}>
+                  <Text style={styles.confirmText}>Delete this listing? This can’t be undone.</Text>
+                  <View style={styles.confirmRow}>
+                    <TouchableOpacity accessibilityRole="button" style={styles.confirmCancel} onPress={() => setConfirmingDelete(false)}>
+                      <Text style={styles.btnOutlineText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" style={styles.confirmDelete} onPress={() => removeListing(activeListing)}>
+                      <Text style={styles.btnText}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <TouchableOpacity accessibilityRole="button" style={styles.deleteLink} onPress={() => setConfirmingDelete(true)}>
+                  <Text style={styles.deleteLinkText}>Delete listing</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : isSold(activeListing) ? null : (
+            <TouchableOpacity style={styles.btn} onPress={() => setScreen('thread')}>
+              <Text style={styles.btnText}>Contact Seller</Text>
+            </TouchableOpacity>
+          )}
+        </ScrollView>
+        {form === 'edit' ? (
+          <ListingForm initial={draftFromListing(activeListing)} onClose={() => setForm('closed')} onSubmit={submitListing} />
+        ) : null}
       </SafeAreaView>
     );
   }
@@ -215,7 +303,7 @@ export default function App() {
           key={listingId}
           seller={activeListing.seller}
           listingTitle={activeListing.title}
-          conversation={conversations[listingId]}
+          conversation={conversations[listingId] ?? createConversation()}
           onAction={action => updateConversation(listingId, action)}
           onSendMessage={(from, text) => sendMessage(listingId, from, text)}
           onBack={() => setScreen('detail')}
@@ -254,7 +342,29 @@ export default function App() {
   return null;
 }
 
+const formatPrice = (price: number) =>
+  price === 0 ? 'Free' : `$${Number.isInteger(price) ? price : price.toFixed(2)}`;
+
 const styles = StyleSheet.create({
+  topbarRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sellBtn: { backgroundColor: '#E5751F', minHeight: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center' },
+  sellBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  emptyText: { color: '#6A5750', fontSize: 14, textAlign: 'center', marginTop: 24 },
+  cardSold: { opacity: 0.6 },
+  tagRow: { flexDirection: 'row', gap: 6, marginBottom: 4 },
+  tagOwn: { fontSize: 11, fontWeight: '800', color: '#7A1B3A', backgroundColor: '#F5E8EE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  tagSold: { fontSize: 11, fontWeight: '800', color: '#fff', backgroundColor: '#6A5750', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  soldBanner: { backgroundColor: '#F2ECE4', color: '#3A2A26', fontWeight: '700', textAlign: 'center', padding: 10, borderRadius: 10, marginBottom: 12 },
+  ownerLabel: { fontSize: 12, letterSpacing: 1, fontWeight: '800', color: '#6A5750' },
+  btnOutline: { borderWidth: 2, borderColor: '#7A1B3A', padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  btnOutlineText: { color: '#7A1B3A', fontWeight: '700', fontSize: 16 },
+  deleteLink: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  deleteLinkText: { color: '#962D16', fontWeight: '700', fontSize: 15 },
+  confirmBox: { backgroundColor: '#FBE6DF', borderRadius: 12, padding: 14, marginTop: 12 },
+  confirmText: { color: '#962D16', fontWeight: '700', fontSize: 14 },
+  confirmRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  confirmCancel: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 2, borderColor: '#7A1B3A', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  confirmDelete: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: '#962D16', alignItems: 'center', justifyContent: 'center' },
   loginContainer: { flex: 1, backgroundColor: '#7A1B3A' },
   hero: { flex: 1, justifyContent: 'center', padding: 32, gap: 6 },
   wordmark: { fontSize: 34, fontWeight: '800', color: '#FBF6F1', marginBottom: 4 },

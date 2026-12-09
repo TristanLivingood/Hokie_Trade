@@ -20,7 +20,9 @@ VT students trade things with each other all the time, but they use general apps
 ## What Hokie Trade Does
 
 - Sign up with an `@vt.edu` email and a verification code
-- Search listings by course number (for example, "CS 3704")
+- Post a listing (textbook, supplies, dorm gear, or a service) with **+ Sell**
+- Edit, mark as sold, or delete your own listings
+- Search listings by course number (for example, "CS 3704", "cs3704", or "CS-3704")
 - View a listing and its verified seller
 - Message the seller inside the app
 - Propose a campus meetup location, date, and time from the conversation's **Meeting** tab
@@ -29,7 +31,7 @@ VT students trade things with each other all the time, but they use general apps
 
 ## Project Status
 
-This is a **working prototype** built with React Native, Expo, and TypeScript. It runs on a real phone through Expo Go. It uses **mock data** stored in memory: conversations and meetups survive moving between screens, but reset when the app reloads. Email verification is simulated and ordinary text messages receive scripted replies. The chat's **Buyer / Seller** demo switch lets one person try both sides of a meetup; it does not connect two real accounts. See the [open issues](../../issues) for known bugs and the features we would add with more time.
+This is a **working prototype** built with React Native, Expo, and TypeScript. It runs on a real phone through Expo Go. It uses **mock data** stored in memory: listings you post, conversations, and meetups survive moving between screens, but reset when the app reloads. Email verification is simulated and ordinary text messages receive scripted replies. The chat's **Buyer / Seller** demo switch lets one person try both sides of a meetup; it does not connect two real accounts. See the [open issues](../../issues) for known bugs and the features we would add with more time.
 
 Our design documents describe the full system we plan to build (Next.js, TypeScript, and Firebase). They are in this repository:
 
@@ -65,6 +67,21 @@ npx expo start
 3. Open the textbook listing and tap **Contact Seller**.
 4. Send a message, then tap **Trade complete** and leave a rating.
 
+### Try posting a listing
+
+1. On Browse, tap **+ Sell** in the top bar.
+2. Pick an icon, enter a title, choose **Textbook**, type `cs3704` as the course, enter a price, and choose a condition.
+3. Tap **Post listing**. Your listing is the first card in Browse, with your VT username as the seller and the course shown as `CS 3704`.
+4. Search `CS 3704`, `cs3704`, or `CS-3704`: your listing appears next to the existing textbook.
+5. Try submitting with blank fields, a Textbook with no course, or a price like `-5` or `12.345` to see the error under each field. Services don't ask for a condition, and Dorm Gear and Services don't need a course.
+
+### Try managing your listing
+
+1. Post a listing as above, then open it from Browse. Instead of **Contact Seller** you see **Edit listing**, **Mark as sold**, and **Delete listing**. Listings you didn't post (like the three sample ones) don't show these.
+2. Tap **Edit listing**, change the price, and tap **Save changes**. The new price shows on the detail screen and in Browse.
+3. Tap **Mark as sold**. Your card in Browse is dimmed and tagged **SOLD**; other students would no longer see it. Tap **Mark as available again** to undo.
+4. Tap **Delete listing**, then **Delete** to confirm. You return to Browse and the listing is gone.
+
 ### Try meetup scheduling
 
 1. Open any listing and tap **Contact Seller**. The conversation opens on the **Chat** tab.
@@ -89,7 +106,9 @@ Meetup locations are suggestions, not an official safety endorsement. Meet in a 
 ## Repository Layout
 
 ```
-App.tsx                          Main screens, mock listings, per-listing conversations
+App.tsx                          Main screens, listings state, per-listing conversations
+src/listings/model.ts             Listing validation, create/edit/sold/delete, ownership, search
+src/listings/ListingForm.tsx      "+ Sell" and "Edit listing" form (modal)
 src/meetups/MeetupChat.tsx        Conversation screen: header, demo roles, tabs, shared state
 src/meetups/ConversationTabs.tsx  "Chat" | "Meeting" tabs with the action-needed badge
 src/meetups/ChatPanel.tsx         Message timeline, read-only meetup cards, composer
@@ -101,6 +120,9 @@ src/meetups/meetingView.ts        Derived meeting view: available actions, statu
 src/meetups/viewState.ts          Presentation state: active tab and per-participant drafts
 tests/meetups.test.cjs            Meetup behavior and date-validation tests
 tests/meeting-tab.test.cjs        Meeting tab requirements tests (US-001 - US-004)
+tests/listings.test.cjs           Create-listing unit and integration tests (US-005 - US-007)
+tests/listing-management.test.cjs Edit, mark-sold, and delete tests (US-008 - US-010)
+docs/requirements/, docs/design/  User stories and ADRs for each enhancement
 scripts/test-meetups.cjs          Test runner using the project's TypeScript compiler
 index.ts                          Expo entry point
 app.json                          Expo configuration
@@ -117,8 +139,8 @@ npm run lint
 npm test
 ```
 
-The tests cover acceptance permissions, counterproposals, confirmed-plan preservation, withdrawal, stale actions, separate conversations, invalid dates, past times, and daylight-saving transitions. They also cover the Meeting tab's derived view: tab defaults, empty/pending/confirmed states, form defaults and prefill, disabled actions, the action-needed badge, and draft preservation across tab switches. Run the meetup flow on an iPhone or Android device to check keyboard behavior, native layout, and the screen-reader pass.
+The tests cover acceptance permissions, counterproposals, confirmed-plan preservation, withdrawal, stale actions, separate conversations, invalid dates, past times, and daylight-saving transitions. They also cover the Meeting tab's derived view: tab defaults, empty/pending/confirmed states, form defaults and prefill, disabled actions, the action-needed badge, and draft preservation across tab switches. The listing tests cover validation of every field, course-number normalization, creating listings without mutating existing ones, unique IDs, and integration tests showing a new listing is found by any spelling of its course. Run the meetup flow on an iPhone or Android device to check keyboard behavior, native layout, and the screen-reader pass.
 
 ## AI Use
 
-We used Claude and the course opencode agent template during this project. ChatGPT/Codex assisted with the meetup scheduling implementation and its tests. Details are in our final report.
+We used Claude and the course opencode agent template during this project.
