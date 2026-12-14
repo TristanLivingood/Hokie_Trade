@@ -7,6 +7,7 @@ import ListingTile, { SkeletonTile } from './ListingTile';
 import {
   CATEGORIES, Category, FEATURED_IDS, Listing, categoryOf, postedAt, tintOf,
 } from './listings';
+import { filterListings, formatPrice, isOwner } from '../listings/model';
 
 export type SortOrder = 'recommended' | 'newest' | 'priceLow' | 'priceHigh';
 
@@ -48,9 +49,9 @@ type Props = {
 };
 
 export function applyFilters(all: Listing[], f: BrowseFilters): Listing[] {
-  const q = f.query.trim().toLowerCase();
-  const result = all.filter(l =>
-    (!q || l.course.toLowerCase().includes(q) || l.title.toLowerCase().includes(q)) &&
+  // Text search is shared with the tested listing model, so "cs3704",
+  // "CS 3704", and "CS-3704" all match the same listings (US-006).
+  const result = filterListings(all, f.query).filter(l =>
     (!f.category || categoryOf(l) === f.category) &&
     (f.maxPrice === null || l.price < f.maxPrice)
   );
@@ -171,7 +172,7 @@ export default function BrowseScreen({
                 <Text style={{ fontSize: 34 }}>{l.emoji}</Text>
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.featureTitle} numberOfLines={2}>{l.title}</Text>
-                  <Text style={styles.featurePrice}>${l.price}</Text>
+                  <Text style={styles.featurePrice}>{formatPrice(l.price)}</Text>
                 </View>
               </TouchableOpacity>
             ))}
@@ -218,6 +219,7 @@ export default function BrowseScreen({
       renderItem={({ item }) => (
         <ListingTile
           listing={item}
+          mine={isOwner(item, email)}
           saved={saved.has(item.id)}
           onPress={() => onOpen(item)}
           onToggleSave={() => onToggleSave(item.id)}

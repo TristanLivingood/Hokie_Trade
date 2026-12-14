@@ -1,8 +1,9 @@
 import { CAMPUS_LOCATIONS } from '../meetups/model';
+import type { Listing, ListingCategory } from '../listings/model';
 
-export type Category =
-  | 'Textbooks' | 'Tutoring' | 'Class Supplies' | 'Dorm & Life'
-  | 'Housing' | 'Game Day' | 'Apparel' | 'Rides';
+// One Listing type for the whole app: the domain model in src/listings/model.ts.
+export type { Listing };
+export type Category = ListingCategory;
 
 export const CATEGORIES: { id: Category; emoji: string; tint: string }[] = [
   { id: 'Textbooks', emoji: '📚', tint: '#FCE9DA' },
@@ -15,20 +16,6 @@ export const CATEGORIES: { id: Category; emoji: string; tint: string }[] = [
   { id: 'Rides', emoji: '🚗', tint: '#DFF1F1' },
 ];
 
-export type Listing = {
-  id: number;
-  emoji: string;
-  title: string;
-  course: string;
-  price: number;
-  seller: string;
-  desc: string;
-  /** Set for listings the user posts; mock listings derive these below. */
-  category?: Category;
-  postedAt?: number;
-  meetSpot?: string;
-  mine?: boolean;
-};
 
 export const listings: Listing[] = [
   { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester, no highlighting, matches current edition.' },
@@ -89,23 +76,27 @@ export const listings: Listing[] = [
 
 const HOUR = 3_600_000;
 
-/** The signed-in demo user's own listings, shown with "Your listing" and on Profile. */
-export function createMyListings(now = Date.now()): Listing[] {
+/**
+ * The signed-in demo user's own listings, shown with "Your listing" and on
+ * Profile. `ownerEmail` makes them editable through src/listings/model.ts.
+ */
+export function createMyListings(ownerEmail: string, now = Date.now()): Listing[] {
+  const owner = { seller: 'You', ownerEmail: ownerEmail.trim().toLowerCase(), status: 'active' as const };
   return [
     {
-      id: 1000, emoji: '📗', title: 'CS 2506 Computer Organization II Notes', course: 'CS 2506', price: 10,
-      seller: 'You', desc: 'My typed notes and pipeline diagrams from last semester. Helped a lot on the MIPS projects.',
-      category: 'Textbooks', meetSpot: 'Newman Library', postedAt: now - 3 * HOUR, mine: true,
+      ...owner, id: 1000, emoji: '📗', title: 'CS 2506 Computer Organization II Notes', course: 'CS 2506', price: 10,
+      desc: 'My typed notes and pipeline diagrams from last semester. Helped a lot on the MIPS projects.',
+      category: 'Textbooks', condition: 'good', meetSpot: 'Newman Library', postedAt: now - 3 * HOUR,
     },
     {
-      id: 1001, emoji: '🧑‍🏫', title: 'MATH 2534 Discrete Math Tutoring', course: 'MATH 2534', price: 15,
-      seller: 'You', desc: 'Proofs, induction, and set theory help before exams. One hour sessions, weeknights.',
-      category: 'Tutoring', meetSpot: 'Squires Student Center', postedAt: now - 26 * HOUR, mine: true,
+      ...owner, id: 1001, emoji: '🧑‍🏫', title: 'MATH 2534 Discrete Math Tutoring', course: 'MATH 2534', price: 15,
+      desc: 'Proofs, induction, and set theory help before exams. One hour sessions, weeknights.',
+      category: 'Tutoring', meetSpot: 'Squires Student Center', postedAt: now - 26 * HOUR,
     },
     {
-      id: 1002, emoji: '🛏️', title: 'Maroon Twin XL Comforter Set', course: '', price: 18,
-      seller: 'You', desc: 'Comforter, sheets, and two pillowcases. Fits VT residence hall beds, washed and folded.',
-      category: 'Dorm & Life', meetSpot: 'Drillfield', postedAt: now - 50 * HOUR, mine: true,
+      ...owner, id: 1002, emoji: '🛏️', title: 'Maroon Twin XL Comforter Set', course: '', price: 18,
+      desc: 'Comforter, sheets, and two pillowcases. Fits VT residence hall beds, washed and folded.',
+      category: 'Dorm & Life', condition: 'like-new', meetSpot: 'Drillfield', postedAt: now - 50 * HOUR,
     },
   ];
 }

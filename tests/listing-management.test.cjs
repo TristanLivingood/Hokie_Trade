@@ -5,6 +5,9 @@
  *   listing or edit it"
  * Covers: US-008 through US-010 in docs/requirements/manage-listing-user-stories.md
  *   and ADR-0003 in docs/design/ADR-0003-manage-listings.md.
+ * Updated with Claude Code when merging into the redesigned UI. Prompt: "merge
+ *   these so it has all the features and the new ui is in" (category names
+ *   now match the redesign; createdAt was renamed postedAt).
  * Reviewed and run by the team before committing; see the PR for the review.
  */
 const assert = require('node:assert/strict');
@@ -23,7 +26,7 @@ const textbook = {
   title: 'Software Engineering textbook',
   course: 'CS 3704',
   price: '40',
-  category: 'textbook',
+  category: 'Textbooks',
   condition: 'good',
   emoji: '📘',
 };
@@ -76,7 +79,7 @@ test('updateListing saves new details but keeps identity, owner, status, and pos
   assert.equal(saved.price, 35);
   assert.equal(saved.seller, mine.seller);
   assert.equal(saved.ownerEmail, mine.ownerEmail);
-  assert.equal(saved.createdAt, now);
+  assert.equal(saved.postedAt, now);
   assert.equal(saved.updatedAt, later);
   assert.equal(saved.status, 'active');
   assert.deepEqual(result.listings.map(l => l.id), listings.map(l => l.id), 'order unchanged');
@@ -92,9 +95,9 @@ test('updateListing rejects invalid details with field errors and changes nothin
   assert.deepEqual(result.listings, listings);
 });
 
-test('updateListing drops the condition when a listing is changed to a service', () => {
+test('updateListing drops the condition when a listing is changed to tutoring', () => {
   const { listings, mine } = withMine();
-  const result = updateListing(listings, mine.id, { ...textbook, category: 'service' }, me, later);
+  const result = updateListing(listings, mine.id, { ...textbook, category: 'Tutoring' }, me, later);
   assert.equal(result.ok, true);
   assert.equal('condition' in result.listing, false);
 });

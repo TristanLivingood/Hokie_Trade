@@ -9,12 +9,17 @@ import type { Conversation, ConversationAction, Participant } from './src/meetup
 import BrowseScreen, { BrowseFilters, DEFAULT_FILTERS } from './src/marketplace/BrowseScreen';
 import MessagesScreen from './src/marketplace/MessagesScreen';
 import ProfileScreen from './src/marketplace/ProfileScreen';
-import SellScreen, { NewListing } from './src/marketplace/SellScreen';
+import SellScreen from './src/marketplace/SellScreen';
 import TabBar, { Tab } from './src/marketplace/TabBar';
 import {
   INITIAL_SAVED_IDS, Listing, PAST_TRADES, TradeRecord, categoryOf, createMyListings, initials, listings, meetSpotOf, postedLabel, sellerRating, tintOf,
 } from './src/marketplace/listings';
 import { colors } from './src/marketplace/theme';
+import {
+  browseListings, conditionLabel, createListing, deleteListing, draftFromListing, formatPrice,
+  isOwner, isSold, normalizeEmail, setListingSold, updateListing,
+} from './src/listings/model';
+import type { ListingDraft } from './src/listings/model';
 
 type Screen = 'login' | 'verify' | 'home' | 'sell' | 'detail' | 'thread' | 'rating';
 
@@ -28,11 +33,16 @@ export default function App() {
   const [filters, setFilters] = useState<BrowseFilters>(DEFAULT_FILTERS);
   const [savedFilters, setSavedFilters] = useState<BrowseFilters>(DEFAULT_FILTERS);
   const [saved, setSaved] = useState<Set<number>>(() => new Set(INITIAL_SAVED_IDS));
-  const [myListings, setMyListings] = useState<Listing[]>(() => createMyListings());
+  // The demo user's listings. Ownership is stamped with the email at sign-in.
+  const [myListings, setMyListings] = useState<Listing[]>(() => createMyListings(''));
+  // Set while the Sell screen is editing an existing listing instead of posting.
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
   const [trades, setTrades] = useState<TradeRecord[]>(PAST_TRADES);
-  const [activeListing, setActiveListing] = useState<Listing | null>(null);
+  // Store the id, not a copy, so edits and status changes show on the detail screen.
+  const [activeId, setActiveId] = useState<number | null>(null);
   const [conversations, setConversations] = useState<Record<number, Conversation>>(() =>
     Object.fromEntries(listings.map(listing => [listing.id, createConversation()]))
   );
@@ -49,7 +59,11 @@ export default function App() {
     replyTimers.current.add(timer);
   };
 
-  const allListings = [...myListings, ...listings];
+  const everyListing = [...myListings, ...listings];
+  // Other students' sold listings are hidden; your own stay visible, tagged SOLD.
+  const allListings = browseListings(everyListing, email);
+  const activeListing = everyListing.find(l => l.id === activeId) ?? null;
+  const editingListing = myListings.find(l => l.id === editingId) ?? null;
 
   const updateConversation = (listingId: number, action: ConversationAction) => {
     setConversations(previous => ({
@@ -59,8 +73,14 @@ export default function App() {
   };
 
   const openListing = (l: Listing) => {
-    setActiveListing(l);
+    setActiveId(l.id);
+    setConfirmingDelete(false);
     setScreen('detail');
+  };
+
+  const flash = (message: string) => {
+    setToast(message);
+    later(() => setToast(''), 2600);
   };
 
   const toggleSave = (id: number) => {
@@ -86,25 +106,46 @@ export default function App() {
     goHome('browse');
   };
 
-  const postListing = (item: NewListing) => {
-    const listing: Listing = {
-      id: Math.max(999, ...myListings.map(m => m.id)) + 1,
-      emoji: { Textbooks: '📘', Tutoring: '🧑‍🏫', 'Class Supplies': '🧪', 'Dorm & Life': '🛋️', Housing: '🏠', 'Game Day': '🏈', Apparel: '🧥', Rides: '🚗' }[item.category],
-      title: item.title,
-      course: item.course,
-      price: item.price,
-      seller: 'You',
-      desc: item.desc,
-      category: item.category,
-      meetSpot: item.meetSpot,
-      postedAt: Date.now(),
-      mine: true,
-    };
-    setMyListings(previous => [listing, ...previous]);
+  // Posts or edits through the tested listing model (src/listings/model.ts).
+  // Returns field errors to the Sell screen, or navigates away on success.
+  const submitListing = (draft: ListingDraft) => {
+    if (editingListing) {
+      const result = updateListing(myListings, editingListing.id, draft, email);
+      if (!result.ok) return result.errors;
+      setMyListings(result.listings);
+      setEditingId(null);
+      flash('✓ Listing updated.');
+      setScreen('detail');
+      return;
+    }
+    // Ids are checked against every listing so a new one never collides.
+    const result = createListing(everyListing, draft, email);
+    if (!result.ok) return result.errors;
+    setMyListings(previous => [{ ...result.listing, seller: 'You' }, ...previous]);
+    setConversations(previous => ({ ...previous, [result.listing.id]: createConversation() }));
     setFilters(DEFAULT_FILTERS);
-    setToast('🎉 Listed! Verified Hokies can see it now.');
-    later(() => setToast(''), 2600);
+    flash('🎉 Listed! Verified Hokies can see it now.');
     goHome('browse');
+  };
+
+  const toggleSold = (l: Listing) => {
+    const result = setListingSold(myListings, l.id, !isSold(l), email);
+    if (!result.ok) return;
+    setMyListings(result.listings);
+    flash(isSold(l) ? '✓ Back on the market.' : '✓ Marked as sold. Buyers won’t see it anymore.');
+  };
+
+  const removeListing = (l: Listing) => {
+    const result = deleteListing(myListings, l.id, email);
+    if (!result.ok) return;
+    setMyListings(result.listings);
+    // Drop its conversation and saved state so a future listing never inherits them.
+    setConversations(({ [l.id]: _removed, ...rest }) => rest);
+    setSaved(previous => { const next = new Set(previous); next.delete(l.id); return next; });
+    setConfirmingDelete(false);
+    setActiveId(null);
+    flash('🗑️ Listing deleted.');
+    goHome('profile');
   };
 
   const sendMessage = (listingId: number, from: Participant, text: string) => {
@@ -140,6 +181,8 @@ export default function App() {
       return;
     }
     setCodeError('');
+    // The demo user's listings belong to whoever signs in, so they can edit them.
+    setMyListings(previous => previous.map(l => ({ ...l, ownerEmail: normalizeEmail(email) })));
     setLoading(true);
     later(() => setLoading(false), 1100);
     goHome('browse');
@@ -231,7 +274,7 @@ export default function App() {
             <MessagesScreen
               listings={allListings}
               conversations={conversations}
-              onOpen={l => { setActiveListing(l); setScreen('thread'); }}
+              onOpen={l => { setActiveId(l.id); setScreen('thread'); }}
               onBrowse={() => setTab('browse')}
             />
           ) : null}
@@ -252,7 +295,7 @@ export default function App() {
           ) : null}
         </View>
         <SafeAreaView style={{ backgroundColor: colors.white }}>
-          <TabBar active={tab} unread={unread} onSelect={setTab} onSell={() => setScreen('sell')} />
+          <TabBar active={tab} unread={unread} onSelect={setTab} onSell={() => { setEditingId(null); setScreen('sell'); }} />
         </SafeAreaView>
       </View>
     );
@@ -262,7 +305,14 @@ export default function App() {
   if (screen === 'sell') {
     return (
       <SafeAreaView style={styles.browseContainer}>
-        <SellScreen onCancel={() => goHome()} onPost={postListing} />
+        <SellScreen
+          key={editingListing ? `edit-${editingListing.id}` : 'new'}
+          initial={editingListing ? draftFromListing(editingListing) : undefined}
+          onCancel={() => {
+            if (editingListing) { setEditingId(null); setScreen('detail'); } else goHome();
+          }}
+          onSubmit={submitListing}
+        />
       </SafeAreaView>
     );
   }
@@ -270,7 +320,9 @@ export default function App() {
   // ---------- DETAIL ----------
   if (screen === 'detail' && activeListing) {
     const l = activeListing;
-    const seller = sellerRating(l.seller);
+    const owner = isOwner(l, email);
+    const sold = isSold(l);
+    const seller = sellerRating(owner ? 'You' : l.seller);
     const isSaved = saved.has(l.id);
     return (
       <SafeAreaView style={styles.browseContainer}>
@@ -292,9 +344,15 @@ export default function App() {
               {l.course ? <View style={[styles.tag, styles.tagMaroon]}><Text style={[styles.tagText, { color: colors.cream }]}>{l.course}</Text></View> : null}
               <Text style={styles.posted}>{postedLabel(l)}</Text>
             </View>
+            {sold ? (
+              <Text style={styles.soldBanner}>
+                Marked as sold · {owner ? 'hidden from other students' : 'no longer available'}
+              </Text>
+            ) : null}
             <Text style={styles.detailTitle}>{l.title}</Text>
-            <Text style={styles.detailPrice}>${l.price}</Text>
-            <Text style={styles.detailDesc}>{l.desc}</Text>
+            <Text style={styles.detailPrice}>{formatPrice(l.price)}</Text>
+            {l.condition ? <Text style={styles.conditionText}>Condition: {conditionLabel(l.condition)}</Text> : null}
+            {l.desc ? <Text style={styles.detailDesc}>{l.desc}</Text> : null}
             <View style={styles.meetRow}>
               <Text style={{ fontSize: 18 }}>📍</Text>
               <View style={{ marginLeft: 10 }}>
@@ -307,7 +365,7 @@ export default function App() {
                 <Text style={{ color: '#FBF6F1', fontWeight: '800' }}>{initials(l.seller)}</Text>
               </View>
               <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text style={{ fontWeight: '700' }}>{l.seller}</Text>
+                <Text style={{ fontWeight: '700' }}>{owner ? 'You' : l.seller}</Text>
                 <Text style={{ color: '#6A5750', fontSize: 13 }}>✓ Verified @vt.edu</Text>
               </View>
               <Text style={styles.sellerStars}>
@@ -315,9 +373,35 @@ export default function App() {
                 {seller.reviews ? <Text style={{ color: colors.muted, fontWeight: '400' }}> ({seller.reviews})</Text> : null}
               </Text>
             </View>
-            {l.mine ? (
-              <View style={styles.mineNote}><Text style={{ color: colors.green, fontWeight: '700' }}>✓ This is your listing. Buyers will message you here.</Text></View>
-            ) : (
+            {owner ? (
+              <View>
+                <View style={styles.mineNote}><Text style={{ color: colors.green, fontWeight: '700' }}>✓ This is your listing. Buyers will message you here.</Text></View>
+                <TouchableOpacity accessibilityRole="button" style={styles.btn}
+                  onPress={() => { setEditingId(l.id); setScreen('sell'); }}>
+                  <Text style={styles.btnText}>Edit listing</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" style={styles.btnOutline} onPress={() => toggleSold(l)}>
+                  <Text style={styles.btnOutlineText}>{sold ? 'Mark as available again' : 'Mark as sold'}</Text>
+                </TouchableOpacity>
+                {confirmingDelete ? (
+                  <View accessibilityRole="alert" style={styles.confirmBox}>
+                    <Text style={styles.confirmText}>Delete this listing? This can’t be undone.</Text>
+                    <View style={styles.confirmRow}>
+                      <TouchableOpacity accessibilityRole="button" style={styles.confirmCancel} onPress={() => setConfirmingDelete(false)}>
+                        <Text style={styles.btnOutlineText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity accessibilityRole="button" style={styles.confirmDelete} onPress={() => removeListing(l)}>
+                        <Text style={styles.btnText}>Delete</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <TouchableOpacity accessibilityRole="button" style={styles.deleteLink} onPress={() => setConfirmingDelete(true)}>
+                    <Text style={styles.deleteLinkText}>Delete listing</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : sold ? null : (
               <TouchableOpacity style={styles.btn} onPress={() => setScreen('thread')}>
                 <Text style={styles.btnText}>Contact Seller</Text>
               </TouchableOpacity>
@@ -424,5 +508,16 @@ const styles = StyleSheet.create({
   },
   sellerStars: { fontWeight: '800', color: colors.text },
   mineNote: { backgroundColor: '#E6F3EA', borderRadius: 12, padding: 14, alignItems: 'center' },
+  soldBanner: { backgroundColor: '#EFE6DE', color: colors.text, fontWeight: '700', textAlign: 'center', padding: 10, borderRadius: 10, marginBottom: 12 },
+  conditionText: { color: colors.muted, fontSize: 13, fontWeight: '600', marginBottom: 8 },
+  btnOutline: { borderWidth: 2, borderColor: colors.maroon, padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  btnOutlineText: { color: colors.maroon, fontWeight: '700', fontSize: 16 },
+  deleteLink: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  deleteLinkText: { color: '#962D16', fontWeight: '700', fontSize: 15 },
+  confirmBox: { backgroundColor: '#FBE6DF', borderRadius: 12, padding: 14, marginTop: 12 },
+  confirmText: { color: '#962D16', fontWeight: '700', fontSize: 14 },
+  confirmRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  confirmCancel: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 2, borderColor: colors.maroon, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  confirmDelete: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: '#962D16', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#7A1B3A', alignItems: 'center', justifyContent: 'center' },
 });

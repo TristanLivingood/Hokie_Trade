@@ -20,7 +20,7 @@ VT students trade things with each other all the time, but they use general apps
 ## What Hokie Trade Does
 
 - Sign up with an `@vt.edu` email and a verification code
-- Post a listing (textbook, supplies, dorm gear, or a service) with **+ Sell**
+- Post a listing in one of eight categories (textbooks, tutoring, class supplies, dorm & life, housing, game day, apparel, rides) with **Sell**
 - Edit, mark as sold, or delete your own listings
 - Search listings by course number (for example, "CS 3704", "cs3704", or "CS-3704")
 - View a listing and its verified seller
@@ -69,18 +69,18 @@ npx expo start
 
 ### Try posting a listing
 
-1. On Browse, tap **+ Sell** in the top bar.
-2. Pick an icon, enter a title, choose **Textbook**, type `cs3704` as the course, enter a price, and choose a condition.
-3. Tap **Post listing**. Your listing is the first card in Browse, with your VT username as the seller and the course shown as `CS 3704`.
+1. Tap **Sell** in the middle of the tab bar.
+2. Enter a title, keep **Textbooks** selected, type `cs3704` as the course, enter a price, choose a condition, and pick a meetup spot.
+3. Tap **Post listing**. You return to Browse and your listing appears, tagged "Your listing", with the course shown as `CS 3704`.
 4. Search `CS 3704`, `cs3704`, or `CS-3704`: your listing appears next to the existing textbook.
-5. Try submitting with blank fields, a Textbook with no course, or a price like `-5` or `12.345` to see the error under each field. Services don't ask for a condition, and Dorm Gear and Services don't need a course.
+5. Try submitting with a blank title, Textbooks with no course, or a price like `-5` or `12.345` to see the error under each field. Tutoring, Housing, and Rides don't ask for a condition, and only Textbooks and Class Supplies need a course.
 
 ### Try managing your listing
 
-1. Post a listing as above, then open it from Browse. Instead of **Contact Seller** you see **Edit listing**, **Mark as sold**, and **Delete listing**. Listings you didn't post (like the three sample ones) don't show these.
-2. Tap **Edit listing**, change the price, and tap **Save changes**. The new price shows on the detail screen and in Browse.
-3. Tap **Mark as sold**. Your card in Browse is dimmed and tagged **SOLD**; other students would no longer see it. Tap **Mark as available again** to undo.
-4. Tap **Delete listing**, then **Delete** to confirm. You return to Browse and the listing is gone.
+1. Open **Profile** and tap one of **Your listings** (or open one you posted from Browse). You see **Edit listing**, **Mark as sold**, and **Delete listing**. Listings posted by other students don't show these.
+2. Tap **Edit listing**, change the price, and tap **Save changes**. The new price shows on the detail screen, in Browse, and on Profile.
+3. Tap **Mark as sold**. Your tile in Browse is dimmed with a **SOLD** badge and Profile shows **Sold**; other students would no longer see it. Tap **Mark as available again** to undo.
+4. Tap **Delete listing**, then **Delete** to confirm. You return to Profile and the listing is gone.
 
 ### Try meetup scheduling
 
@@ -107,8 +107,7 @@ Meetup locations are suggestions, not an official safety endorsement. Meet in a 
 
 ```
 App.tsx                          Main screens, listings state, per-listing conversations
-src/listings/model.ts             Listing validation, create/edit/sold/delete, ownership, search
-src/listings/ListingForm.tsx      "+ Sell" and "Edit listing" form (modal)
+src/listings/model.ts             Listing type, validation, create/edit/sold/delete, ownership, search
 src/meetups/MeetupChat.tsx        Conversation screen: header, demo roles, tabs, shared state
 src/meetups/ConversationTabs.tsx  "Chat" | "Meeting" tabs with the action-needed badge
 src/meetups/ChatPanel.tsx         Message timeline, read-only meetup cards, composer

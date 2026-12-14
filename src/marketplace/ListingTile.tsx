@@ -2,22 +2,26 @@ import React from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors } from './theme';
 import { Listing, meetSpotOf, postedLabel, sellerRating, tintOf } from './listings';
+import { formatPrice, isSold } from '../listings/model';
 
 type Props = {
   listing: Listing;
+  /** True when the signed-in student posted this listing. */
+  mine: boolean;
   saved: boolean;
   onPress: () => void;
   onToggleSave: () => void;
 };
 
-export default function ListingTile({ listing, saved, onPress, onToggleSave }: Props) {
-  const rating = sellerRating(listing.seller);
+export default function ListingTile({ listing, mine, saved, onPress, onToggleSave }: Props) {
+  const rating = sellerRating(mine ? 'You' : listing.seller);
+  const sold = isSold(listing);
   return (
     <TouchableOpacity
-      style={styles.tile}
+      style={[styles.tile, sold && styles.sold]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${listing.title}, $${listing.price}`}
+      accessibilityLabel={`${listing.title}, ${formatPrice(listing.price)}${sold ? ', sold' : ''}`}
     >
       <View style={[styles.art, { backgroundColor: tintOf(listing) }]}>
         <Text style={styles.emoji}>{listing.emoji}</Text>
@@ -35,8 +39,8 @@ export default function ListingTile({ listing, saved, onPress, onToggleSave }: P
             <Text style={styles.courseTagText}>{listing.course}</Text>
           </View>
         ) : null}
-        <View style={styles.priceBadge}>
-          <Text style={styles.priceText}>${listing.price}</Text>
+        <View style={[styles.priceBadge, sold && styles.soldBadge]}>
+          <Text style={styles.priceText}>{sold ? 'SOLD' : formatPrice(listing.price)}</Text>
         </View>
       </View>
       <View style={styles.body}>
@@ -46,7 +50,7 @@ export default function ListingTile({ listing, saved, onPress, onToggleSave }: P
           <Text style={{ color: colors.green }}>  ✓ Verified</Text>
         </Text>
         <Text style={styles.meta} numberOfLines={1}>📍 {meetSpotOf(listing)}</Text>
-        <Text style={styles.time}>{listing.mine ? 'Your listing · ' : ''}{postedLabel(listing)}</Text>
+        <Text style={styles.time}>{mine ? 'Your listing · ' : ''}{postedLabel(listing)}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -96,6 +100,8 @@ const styles = StyleSheet.create({
     borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3,
   },
   priceText: { color: colors.white, fontWeight: '800', fontSize: 13 },
+  sold: { opacity: 0.6 },
+  soldBadge: { backgroundColor: colors.muted },
   body: { padding: 10, gap: 3 },
   title: { fontWeight: '700', fontSize: 13.5, color: colors.text, minHeight: 34 },
   meta: { color: colors.muted, fontSize: 11.5 },

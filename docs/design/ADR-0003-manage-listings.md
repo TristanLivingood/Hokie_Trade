@@ -4,6 +4,12 @@
 - **Date:** 2026-12-09
 - **Deciders:** Hokie Trade team (Build, System Architect)
 
+> **Update (Dec 13, 2026):** merged into the redesigned marketplace UI (`demo/live-demo-polish`).
+> Editing uses the full-screen `src/marketplace/SellScreen.tsx` (opened from the **Sell** button
+> in the tab bar), categories are the redesign's eight (Textbooks, Tutoring, Class Supplies,
+> Dorm & Life, Housing, Game Day, Apparel, Rides), and each listing has a preferred campus meetup
+> spot. Rules below are stated for the merged version.
+
 ## Context
 
 ADR-0002 let students post listings, but once posted a listing could never change.
@@ -41,10 +47,10 @@ dependencies, and logic kept in pure `.ts` files so the Node test runner can cov
    never change their input. The UI hides controls from non-owners, but these functions
    are what actually enforce it, the same approach ADR-0001 used for the meetup reducer.
 5. **Edits keep identity.** `updateListing` re-validates with `validateListing`, keeps
-   `id`, `seller`, `ownerEmail`, `createdAt`, and `status`, sets `updatedAt`, and keeps the
+   `id`, `seller`, `ownerEmail`, `postedAt`, and `status`, sets `updatedAt`, and keeps the
    listing in the same place in Browse. The listing is rebuilt from the validated fields,
-   so a field the new category doesn't use (such as condition for a Service) is removed.
-6. **Reuse the form.** `ListingForm` takes an optional `initial` draft
+   so a field the new category doesn't use (such as condition for Tutoring) is removed.
+6. **Reuse the form.** `SellScreen` takes an optional `initial` draft
    (`draftFromListing(listing)`). If it is given, the form is in edit mode ("Edit
    listing" / "Save changes").
 7. **Store the open listing's ID, not a copy.** `App` stores `activeId` and looks up
@@ -59,7 +65,7 @@ dependencies, and logic kept in pure `.ts` files so the Node test runner can cov
 Detail screen
  ├─ isOwner(listing, email)?
  │   ├─ yes → MANAGE YOUR LISTING
- │   │        [Edit listing] → ListingForm(initial) → updateListing
+ │   │        [Edit listing] → SellScreen(initial) → updateListing
  │   │        [Mark as sold | Mark as available again] → setListingSold
  │   │        Delete listing → confirm → deleteListing + drop conversation → Browse
  │   └─ no  → sold? nothing : [Contact Seller]

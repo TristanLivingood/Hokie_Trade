@@ -4,9 +4,15 @@
 or delete it. Other students cannot change someone else's listing. This completes the
 "Edit / delete own listings" and "Mark a listing as Sold" items in PRODUCT.md section 5.2.
 
+> **Update (Dec 13, 2026):** merged into the redesigned marketplace UI (`demo/live-demo-polish`).
+> Editing uses the full-screen `src/marketplace/SellScreen.tsx` (opened from the **Sell** button
+> in the tab bar), categories are the redesign's eight (Textbooks, Tutoring, Class Supplies,
+> Dorm & Life, Housing, Game Day, Apparel, Rides), and each listing has a preferred campus meetup
+> spot. Rules below are stated for the merged version.
+
 **Source of truth for behavior:** `src/listings/model.ts` (`isOwner`, `updateListing`,
 `setListingSold`, `deleteListing`, `browseListings`, `draftFromListing`),
-`src/listings/ListingForm.tsx` (shared create/edit form), `App.tsx` (detail screen
+`src/marketplace/SellScreen.tsx` (shared create/edit form), `App.tsx` (detail screen
 actions), and `docs/design/ADR-0003-manage-listings.md`.
 
 **ID allocation:** US-001 to US-004 are the Meeting tab and US-005 to US-007 are Create a
@@ -107,7 +113,7 @@ same on iOS, Android, and web.
 
 | Story | Design decision | Code | Tests (`tests/listing-management.test.cjs`) |
 |-------|-----------------|------|---------------------------------------------|
-| US-008 | ADR-0003: reuse `ListingForm` with `initial`; `updateListing` keeps identity | `src/listings/model.ts`, `ListingForm.tsx`, `App.tsx` | `draftFromListing round-trips...`, `updateListing saves...`, `updateListing rejects...`, `drops the condition...`, `only the owner can edit...` |
+| US-008 | ADR-0003: reuse `SellScreen` with `initial`; `updateListing` keeps identity | `src/listings/model.ts`, `SellScreen.tsx`, `App.tsx` | `draftFromListing round-trips...`, `updateListing saves...`, `updateListing rejects...`, `drops the condition...`, `only the owner can edit...` |
 | US-009 | ADR-0003: `status` field + `browseListings` visibility rule | `src/listings/model.ts`, `App.tsx` | `marking sold hides...`, `only the owner can mark...` |
 | US-010 | ADR-0003: owner-checked delete; conversation removed with it | `src/listings/model.ts`, `App.tsx` | `deleteListing removes only...` |
 | All | ADR-0003: ownership by normalized email | `isOwner` | `a created listing is owned...`, `nobody owns seed listings...`, `integration: post, edit course, mark sold, reopen, and delete...` |

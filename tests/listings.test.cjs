@@ -9,6 +9,9 @@
  *   as an integration test."
  * Covers: US-005 through US-007 in docs/requirements/create-listing-user-stories.md
  *   and ADR-0002 in docs/design/ADR-0002-create-listing.md.
+ * Updated with Claude Code when merging into the redesigned UI. Prompt: "merge
+ *   these so it has all the features and the new ui is in" (categories now
+ *   match the redesign's eight; listings gained a preferred meetup spot).
  * Reviewed and run by the team before committing; see the PR for the review.
  */
 const assert = require('node:assert/strict');
@@ -24,10 +27,12 @@ const textbook = {
   title: 'Software Engineering textbook',
   course: 'CS 3704',
   price: '40',
-  category: 'textbook',
+  category: 'Textbooks',
   condition: 'good',
   emoji: '📘',
 };
+const PHYSICAL = ['Textbooks', 'Class Supplies', 'Dorm & Life', 'Game Day', 'Apparel'];
+const NOT_PHYSICAL = ['Tutoring', 'Housing', 'Rides'];
 const seed = [
   { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester.' },
   { id: 1, emoji: '🛋️', title: 'Mini Fridge — dorm size', course: '', price: 60, seller: 'Maria Lopez', desc: 'Pickup near West AJ.' },
@@ -55,17 +60,18 @@ test('validateListing accepts a complete textbook and normalizes its fields', ()
     title: 'Software Engineering textbook',
     course: 'CS 3704',
     price: 12.5,
-    category: 'textbook',
+    category: 'Textbooks',
     condition: 'good',
+    meetSpot: 'Newman Library',
     emoji: '📘',
     desc: '',
   });
 });
 
 test('validateListing reports every missing required field at once', () => {
-  const result = validateListing({ ...emptyListingDraft(), emoji: '' });
+  const result = validateListing(emptyListingDraft());
   assert.equal(result.valid, false);
-  assert.deepEqual(Object.keys(result.errors).sort(), ['category', 'emoji', 'price', 'title']);
+  assert.deepEqual(Object.keys(result.errors).sort(), ['category', 'price', 'title']);
 });
 
 test('validateListing enforces title length bounds', () => {
@@ -74,16 +80,18 @@ test('validateListing enforces title length bounds', () => {
   assert.equal(validateListing({ ...textbook, title: 'x'.repeat(TITLE_MAX) }).valid, true);
 });
 
-test('validateListing requires a course number only for textbooks and supplies', () => {
-  for (const category of ['textbook', 'supplies']) {
+test('validateListing requires a course number only for textbooks and class supplies', () => {
+  for (const category of ['Textbooks', 'Class Supplies']) {
     const result = validateListing({ ...textbook, category, course: '' });
     assert.equal(result.valid, false, category);
     assert.ok(result.errors.course, category);
   }
-  const dorm = validateListing({ ...textbook, category: 'dorm', course: '' });
-  assert.equal(dorm.valid, true);
-  assert.equal(dorm.value.course, '');
-  assert.ok(validateListing({ ...textbook, category: 'dorm', course: 'not a course' }).errors.course);
+  for (const category of ['Tutoring', 'Dorm & Life', 'Housing', 'Game Day', 'Apparel', 'Rides']) {
+    const result = validateListing({ ...textbook, category, course: '' });
+    assert.equal(result.valid, true, category);
+    assert.equal(result.value.course, '', category);
+  }
+  assert.ok(validateListing({ ...textbook, category: 'Dorm & Life', course: 'not a course' }).errors.course);
 });
 
 test('validateListing accepts only non-negative dollar amounts up to the limit', () => {
@@ -97,21 +105,32 @@ test('validateListing accepts only non-negative dollar amounts up to the limit',
   }
 });
 
-test('validateListing requires condition for physical items but not for services', () => {
-  for (const category of ['textbook', 'supplies', 'dorm']) {
+test('validateListing requires condition for physical items but not for tutoring, housing, or rides', () => {
+  for (const category of PHYSICAL) {
     assert.ok(validateListing({ ...textbook, category, condition: '' }).errors.condition, category);
   }
-  const service = validateListing({ ...textbook, category: 'service', condition: 'good' });
-  assert.equal(service.valid, true);
-  assert.equal('condition' in service.value, false, 'services never store a condition');
+  for (const category of NOT_PHYSICAL) {
+    const result = validateListing({ ...textbook, category, course: '', condition: 'good' });
+    assert.equal(result.valid, true, category);
+    assert.equal('condition' in result.value, false, `${category} never stores a condition`);
+  }
   assert.ok(validateListing({ ...textbook, condition: 'mint' }).errors.condition);
 });
 
-test('validateListing rejects unknown categories, icons, and long descriptions', () => {
+test('validateListing rejects unknown categories, meetup spots, and long descriptions', () => {
   assert.ok(validateListing({ ...textbook, category: 'electronics' }).errors.category);
-  assert.ok(validateListing({ ...textbook, emoji: '💣' }).errors.emoji);
+  assert.ok(validateListing({ ...textbook, category: 'textbook' }).errors.category, 'ids are case-sensitive');
+  assert.ok(validateListing({ ...textbook, meetSpot: 'My apartment' }).errors.meetSpot);
+  assert.equal(validateListing({ ...textbook, meetSpot: 'Duck Pond' }).value.meetSpot, 'Duck Pond');
+  assert.equal('meetSpot' in validateListing({ ...textbook, meetSpot: '' }).value, false, 'a spot is optional');
   assert.ok(validateListing({ ...textbook, desc: 'x'.repeat(DESC_MAX + 1) }).errors.desc);
   assert.equal(validateListing({ ...textbook, desc: 'x'.repeat(DESC_MAX) }).valid, true);
+});
+
+test('validateListing uses the category icon when the listing has none of its own', () => {
+  assert.equal(validateListing({ ...textbook, emoji: '' }).value.emoji, '📘');
+  assert.equal(validateListing({ ...textbook, emoji: '', category: 'Rides', course: '' }).value.emoji, '🚗');
+  assert.equal(validateListing({ ...textbook, emoji: '📗' }).value.emoji, '📗');
 });
 
 // ---------- createListing ----------
@@ -121,7 +140,7 @@ test('createListing prepends a new listing with the next id, seller, and timesta
   assert.equal(result.ok, true);
   assert.equal(result.listing.id, 3);
   assert.equal(result.listing.seller, 'hokie22');
-  assert.equal(result.listing.createdAt, now);
+  assert.equal(result.listing.postedAt, now);
   assert.equal(result.listing.course, 'CS 3704');
   assert.equal(result.listings[0], result.listing, 'newest listing is first');
   assert.equal(result.listings.length, seed.length + 1);
@@ -192,9 +211,9 @@ test('integration: an invalid post leaves search results unchanged', () => {
 test('integration: several posts across categories each appear under their own course', () => {
   let listings = seed;
   const posts = [
-    { ...textbook, title: 'Lab goggles', category: 'supplies', course: 'CHEM 1035', condition: 'new', emoji: '🧪' },
-    { ...textbook, title: 'Desk lamp', category: 'dorm', course: '', condition: 'fair', emoji: '💡' },
-    { ...textbook, title: 'Calc tutoring', category: 'service', course: 'math2114', condition: '', price: '0', emoji: '🎓' },
+    { ...textbook, title: 'Lab goggles', category: 'Class Supplies', course: 'CHEM 1035', condition: 'new', emoji: '🧪' },
+    { ...textbook, title: 'Desk lamp', category: 'Dorm & Life', course: '', condition: 'fair', emoji: '💡' },
+    { ...textbook, title: 'Calc tutoring', category: 'Tutoring', course: 'math2114', condition: '', price: '0', emoji: '🎓' },
   ];
   for (const post of posts) {
     const result = createListing(listings, post, 'hokie22', now);

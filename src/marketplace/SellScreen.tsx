@@ -3,95 +3,133 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { colors } from './theme';
-import { CATEGORIES, Category } from './listings';
+import { CATEGORIES } from './listings';
 import { CAMPUS_LOCATIONS } from '../meetups/model';
-
-export type NewListing = {
-  title: string;
-  course: string;
-  price: number;
-  category: Category;
-  desc: string;
-  meetSpot: string;
-};
+import {
+  DESC_MAX, LISTING_CONDITIONS, TITLE_MAX, conditionRequired, courseRequired, emptyListingDraft,
+} from '../listings/model';
+import type { ListingDraft, ListingErrors, ListingField } from '../listings/model';
 
 type Props = {
+  /** Present when editing: the form opens prefilled with this listing. */
+  initial?: ListingDraft;
   onCancel: () => void;
-  onPost: (listing: NewListing) => void;
+  /**
+   * Validation lives in src/listings/model.ts (createListing / updateListing),
+   * so the rules have one home. Returns field errors, or nothing on success.
+   */
+  onSubmit: (draft: ListingDraft) => ListingErrors | void;
 };
 
-export default function SellScreen({ onCancel, onPost }: Props) {
-  const [title, setTitle] = useState('');
-  const [course, setCourse] = useState('');
-  const [price, setPrice] = useState('');
-  const [category, setCategory] = useState<Category>('Textbooks');
-  const [desc, setDesc] = useState('');
-  const [meetSpot, setMeetSpot] = useState<string>(CAMPUS_LOCATIONS[0].name);
-  const [error, setError] = useState('');
+export default function SellScreen({ initial, onCancel, onSubmit }: Props) {
+  const isEdit = !!initial;
+  const [draft, setDraft] = useState<ListingDraft>(() => initial ?? { ...emptyListingDraft(), category: 'Textbooks' });
+  const [errors, setErrors] = useState<ListingErrors>({});
 
-  const post = () => {
-    const amount = Number(price);
-    if (!title.trim()) return setError('Give your listing a title.');
-    if (!price.trim() || !Number.isFinite(amount) || amount < 0) return setError('Enter a price in dollars, like 25.');
-    setError('');
-    onPost({
-      title: title.trim(),
-      course: course.trim().toUpperCase(),
-      price: Math.round(amount),
-      category,
-      desc: desc.trim() || 'Posted by a verified Hokie.',
-      meetSpot,
-    });
+  const set = (field: ListingField, value: string) => {
+    setDraft(previous => ({
+      ...previous,
+      [field]: value,
+      // A new category gets that category's icon instead of the old one.
+      ...(field === 'category' ? { emoji: '' } : {}),
+    }));
+    if (errors[field]) setErrors(previous => ({ ...previous, [field]: undefined }));
   };
+
+  const submit = () => {
+    const result = onSubmit(draft);
+    if (result) setErrors(result);
+  };
+
+  const errorCount = Object.values(errors).filter(Boolean).length;
+  const fieldError = (field: ListingField) => errors[field]
+    ? <Text accessibilityRole="alert" style={styles.fieldError}>{errors[field]}</Text>
+    : null;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.top}>
-        <TouchableOpacity onPress={onCancel}><Text style={styles.cancel}>Cancel</Text></TouchableOpacity>
-        <Text style={styles.heading}>Sell something</Text>
+        <TouchableOpacity onPress={onCancel} accessibilityRole="button"><Text style={styles.cancel}>Cancel</Text></TouchableOpacity>
+        <Text accessibilityRole="header" style={styles.heading}>{isEdit ? 'Edit listing' : 'Sell something'}</Text>
         <View style={{ width: 52 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 6 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>What are you selling?</Text>
-        <TextInput style={styles.input} placeholder="e.g. CS 3214 Textbook" placeholderTextColor="#A08F86" value={title} onChangeText={setTitle} />
-
-        <Text style={styles.label}>Course number (optional)</Text>
-        <TextInput style={styles.input} placeholder="e.g. CS 3214" placeholderTextColor="#A08F86" autoCapitalize="characters" value={course} onChangeText={setCourse} />
-
-        <Text style={styles.label}>Price</Text>
-        <TextInput style={styles.input} placeholder="$" placeholderTextColor="#A08F86" keyboardType="number-pad" value={price} onChangeText={t => setPrice(t.replace(/[^\d.]/g, ''))} />
+        <TextInput accessibilityLabel="Listing title" style={[styles.input, errors.title && styles.inputError]}
+          placeholder="e.g. CS 3214 Textbook" placeholderTextColor="#A08F86" maxLength={TITLE_MAX}
+          value={draft.title} onChangeText={v => set('title', v)} />
+        {fieldError('title')}
 
         <Text style={styles.label}>Category</Text>
         <View style={styles.wrap}>
           {CATEGORIES.map(c => (
-            <TouchableOpacity key={c.id} style={[styles.pill, category === c.id && styles.pillOn]} onPress={() => setCategory(c.id)}>
-              <Text style={[styles.pillText, category === c.id && { color: colors.white }]}>{c.emoji} {c.id}</Text>
+            <TouchableOpacity key={c.id} accessibilityRole="radio" accessibilityState={{ checked: draft.category === c.id }}
+              style={[styles.pill, draft.category === c.id && styles.pillOn]} onPress={() => set('category', c.id)}>
+              <Text style={[styles.pillText, draft.category === c.id && { color: colors.white }]}>{c.emoji} {c.id}</Text>
             </TouchableOpacity>
           ))}
         </View>
+        {fieldError('category')}
+
+        <Text style={styles.label}>Course number{courseRequired(draft.category) ? '' : ' (optional)'}</Text>
+        <TextInput accessibilityLabel="Course number, for example CS 3704"
+          style={[styles.input, errors.course && styles.inputError]} placeholder="e.g. CS 3214" placeholderTextColor="#A08F86"
+          autoCapitalize="characters" autoCorrect={false} maxLength={12}
+          value={draft.course} onChangeText={v => set('course', v)} />
+        {fieldError('course')}
+
+        <Text style={styles.label}>Price</Text>
+        <TextInput accessibilityLabel="Price in dollars" style={[styles.input, errors.price && styles.inputError]}
+          placeholder="$" placeholderTextColor="#A08F86" keyboardType="decimal-pad" maxLength={9}
+          value={draft.price} onChangeText={v => set('price', v)} />
+        {fieldError('price')}
+
+        {conditionRequired(draft.category) ? (
+          <>
+            <Text style={styles.label}>Condition</Text>
+            <View style={styles.wrap}>
+              {LISTING_CONDITIONS.map(c => (
+                <TouchableOpacity key={c.id} accessibilityRole="radio" accessibilityState={{ checked: draft.condition === c.id }}
+                  style={[styles.pill, draft.condition === c.id && styles.pillOn]} onPress={() => set('condition', c.id)}>
+                  <Text style={[styles.pillText, draft.condition === c.id && { color: colors.white }]}>{c.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {fieldError('condition')}
+          </>
+        ) : null}
 
         <Text style={styles.label}>Preferred meetup spot</Text>
         <View style={styles.wrap}>
           {CAMPUS_LOCATIONS.map(loc => (
-            <TouchableOpacity key={loc.id} style={[styles.pill, meetSpot === loc.name && styles.pillOn]} onPress={() => setMeetSpot(loc.name)}>
-              <Text style={[styles.pillText, meetSpot === loc.name && { color: colors.white }]}>📍 {loc.name}</Text>
+            <TouchableOpacity key={loc.id} accessibilityRole="radio" accessibilityState={{ checked: draft.meetSpot === loc.name }}
+              style={[styles.pill, draft.meetSpot === loc.name && styles.pillOn]} onPress={() => set('meetSpot', loc.name)}>
+              <Text style={[styles.pillText, draft.meetSpot === loc.name && { color: colors.white }]}>📍 {loc.name}</Text>
             </TouchableOpacity>
           ))}
         </View>
+        {fieldError('meetSpot')}
 
-        <Text style={styles.label}>Description</Text>
+        <Text style={styles.label}>Description (optional)</Text>
         <TextInput
-          style={[styles.input, { minHeight: 90, textAlignVertical: 'top' }]}
-          placeholder="Condition, edition, pickup details…"
+          accessibilityLabel="Description"
+          style={[styles.input, { minHeight: 90, textAlignVertical: 'top' }, errors.desc && styles.inputError]}
+          placeholder="Edition, wear, pickup details…"
           placeholderTextColor="#A08F86"
           multiline
-          value={desc}
-          onChangeText={setDesc}
+          maxLength={DESC_MAX}
+          value={draft.desc}
+          onChangeText={v => set('desc', v)}
         />
+        {fieldError('desc')}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <TouchableOpacity style={styles.btn} onPress={post}>
-          <Text style={styles.btnText}>Post listing</Text>
+        {errorCount > 0 ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            Fix {errorCount === 1 ? 'the highlighted field' : `the ${errorCount} highlighted fields`} to {isEdit ? 'save your changes' : 'post your listing'}.
+          </Text>
+        ) : null}
+        <TouchableOpacity style={styles.btn} onPress={submit} accessibilityRole="button">
+          <Text style={styles.btnText}>{isEdit ? 'Save changes' : 'Post listing'}</Text>
         </TouchableOpacity>
         <Text style={styles.note}>Only verified @vt.edu students can see and message you.</Text>
       </ScrollView>
@@ -110,6 +148,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 12,
     padding: 13, fontSize: 15, color: colors.text,
   },
+  inputError: { borderColor: '#962D16' },
+  fieldError: { color: '#962D16', fontSize: 13, fontWeight: '600', marginTop: 2 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
     backgroundColor: colors.white, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8,
@@ -117,7 +157,7 @@ const styles = StyleSheet.create({
   },
   pillOn: { backgroundColor: colors.maroon, borderColor: colors.maroon },
   pillText: { color: colors.text, fontWeight: '600', fontSize: 13 },
-  error: { color: colors.orange, fontWeight: '700', marginTop: 8 },
+  error: { color: '#962D16', backgroundColor: '#FBE6DF', borderRadius: 10, padding: 12, fontWeight: '700', marginTop: 12 },
   btn: { backgroundColor: colors.orange, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 16 },
   btnText: { color: colors.white, fontWeight: '800', fontSize: 16 },
   note: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 },

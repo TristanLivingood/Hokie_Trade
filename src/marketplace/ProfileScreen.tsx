@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors } from './theme';
 import { Listing, TradeRecord, initials, postedLabel, tintOf } from './listings';
+import { formatPrice, isSold } from '../listings/model';
 
 type Props = {
   email: string;
@@ -40,9 +41,13 @@ export default function ProfileScreen({ email, myListings, onOpen, saved, trades
           <View style={[styles.art, { backgroundColor: tintOf(l) }]}><Text style={{ fontSize: 24 }}>{l.emoji}</Text></View>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.listingTitle} numberOfLines={1}>{l.title}</Text>
-            <Text style={styles.listingMeta}>${l.price} · {postedLabel(l)}</Text>
+            <Text style={styles.listingMeta}>{formatPrice(l.price)} · {postedLabel(l)}</Text>
           </View>
-          <View style={styles.active}><Text style={styles.activeText}>Active</Text></View>
+          {isSold(l) ? (
+            <View style={styles.soldTag}><Text style={styles.soldText}>Sold</Text></View>
+          ) : (
+            <View style={styles.active}><Text style={styles.activeText}>Active</Text></View>
+          )}
         </TouchableOpacity>
       ))}
       <Text style={styles.section}>Trade history</Text>
@@ -131,6 +136,8 @@ const styles = StyleSheet.create({
   listingMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
   active: { backgroundColor: '#E6F3EA', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   activeText: { color: colors.green, fontWeight: '800', fontSize: 11 },
+  soldTag: { backgroundColor: '#EFE6DE', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  soldText: { color: colors.muted, fontWeight: '800', fontSize: 11 },
   bio: { color: colors.creamText, fontSize: 12, marginTop: 8 },
   ratingLine: { color: colors.cream, fontSize: 13, fontWeight: '700', marginTop: 4 },
   tradePrice: { fontWeight: '800', color: colors.maroon },

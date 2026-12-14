@@ -5,8 +5,14 @@ listing appears in Browse right away and can be found by course number. This clo
 largest MVP gap: before this enhancement Browse showed only hard-coded mock listings, so
 nobody could sell anything.
 
+> **Update (Dec 13, 2026):** merged into the redesigned marketplace UI (`demo/live-demo-polish`).
+> The form is now the full-screen `src/marketplace/SellScreen.tsx` (opened from the **Sell** button
+> in the tab bar), categories are the redesign's eight (Textbooks, Tutoring, Class Supplies,
+> Dorm & Life, Housing, Game Day, Apparel, Rides), and each listing has a preferred campus meetup
+> spot. Rules below are stated for the merged version.
+
 **Source of truth for behavior:** `src/listings/model.ts` (`validateListing`,
-`createListing`, `filterListings`), `src/listings/ListingForm.tsx` (form UI), and
+`createListing`, `filterListings`), `src/marketplace/SellScreen.tsx` (form UI), and
 `docs/design/ADR-0002-create-listing.md` (design decision).
 
 **ID allocation:** US-001 through US-004 are used by the Meeting tab
@@ -15,20 +21,21 @@ nobody could sell anything.
 ## US-005 - Post a listing from Browse
 
 **Story:** As a verified VT student, I want to post an item or service with a title,
-course number, price, category, condition, and icon, so that other students can find it
+course number, price, category, condition, and meetup spot, so that other students can find it
 and contact me to buy it.
 
 **Acceptance Criteria**
 
-1. Given I am signed in and on Browse, when the screen loads, then a "+ Sell" button is
-   visible in the top bar.
-2. Given I tap "+ Sell", when the form opens, then I see fields for icon, title, category
-   (Textbook, Supplies, Dorm Gear, Service), course number, price, condition, and an
-   optional description.
+1. Given I am signed in, when any main tab is shown, then a "Sell" button is visible in the
+   middle of the tab bar.
+2. Given I tap "Sell", when the form opens, then I see fields for title, category (the eight
+   marketplace categories), course number, price, condition (for physical items),
+   preferred meetup spot, and an optional description. The listing's icon comes from its
+   category.
 3. Given I complete every required field with valid values, when I tap "Post listing",
    then the form closes and my listing is the first card in Browse, showing its title,
    course, category, my VT username as the seller, and the price.
-4. Given I tap Cancel or close the form, when I reopen "+ Sell", then the form is empty
+4. Given I tap Cancel, when I reopen "Sell", then the form is empty
    and no listing was created.
 5. Given I open my new listing, when the detail screen appears, then it shows the course,
    category, condition, and description, and "Contact Seller" opens a conversation for
@@ -74,17 +81,17 @@ so that buyers only see complete and accurate listings.
 
 1. Given the title is empty, shorter than 3 characters, or longer than 80, when I tap
    "Post listing", then an error appears under Title and no listing is created.
-2. Given the category is Textbook or Supplies and the course number is empty, when I
-   submit, then I am told a course number is required. Given the category is Dorm Gear or
-   Service, then the course number is optional.
+2. Given the category is Textbooks or Class Supplies and the course number is empty, when
+   I submit, then I am told a course number is required. Given any other category, then the
+   course number is optional.
 3. Given the course number is filled in but is not in the form `DEPT 1234` (2-5 letters, 4
    digits), when I submit, then I see "Use a course number like CS 3704."
 4. Given a price that is empty, negative, not a number, has more than two decimal places,
    or is over $10,000, when I submit, then an error appears under Price. A price of 0 is
    allowed and shows as "Free".
-5. Given a physical item (Textbook, Supplies, Dorm Gear) without a condition, when I
-   submit, then I am asked to choose a condition. Given Service, then no condition field
-   is shown and no condition is stored.
+5. Given a physical item (Textbooks, Class Supplies, Dorm & Life, Game Day, Apparel)
+   without a condition, when I submit, then I am asked to choose a condition. Given
+   Tutoring, Housing, or Rides, then no condition field is shown and no condition is stored.
 6. Given several fields are invalid, when I submit, then every invalid field shows its own
    error at once, along with a summary of how many need fixing. Editing a field clears
    that field's error.
@@ -99,7 +106,7 @@ displays the errors it returns, so the rules have one place to live and to test.
 ## Non-Goals and Out of Scope
 
 - Photo upload. It needs `expo-image-picker` (a native module, so a development build) and
-  Firebase Storage. An icon picker stands in for now; see ADR-0002.
+  Firebase Storage. A category icon stands in for now; see ADR-0002.
 - Editing, deleting, or marking a listing Sold: see US-008 to US-010 in
   `manage-listing-user-stories.md`.
 - Category filter chips on Browse (PRODUCT.md section 5.3, later story).
@@ -110,6 +117,6 @@ displays the errors it returns, so the rules have one place to live and to test.
 
 | Story | Design decision | Code | Tests (`tests/listings.test.cjs`) |
 |-------|-----------------|------|-----------------------------------|
-| US-005 | ADR-0002: modal form launched from Browse; listings move into `App` state | `App.tsx`, `src/listings/ListingForm.tsx` | `createListing prepends...`, `createListing never mutates...`, `assigns unique ids...`, `sellerNameFromEmail...` |
+| US-005 | ADR-0002: modal form launched from Browse; listings move into `App` state | `App.tsx`, `src/marketplace/SellScreen.tsx` | `createListing prepends...`, `createListing never mutates...`, `assigns unique ids...`, `sellerNameFromEmail...` |
 | US-006 | ADR-0002: normalize course on write, compact match on read | `src/listings/model.ts` (`normalizeCourse`, `filterListings`) | `normalizeCourse...`, `filterListings...`, all three `integration:` tests |
 | US-007 | ADR-0002: one pure `validateListing` returning per-field errors | `src/listings/model.ts` (`validateListing`) | all `validateListing...` tests |

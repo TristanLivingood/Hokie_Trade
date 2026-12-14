@@ -4,6 +4,12 @@
 - **Date:** 2026-12-09
 - **Deciders:** Hokie Trade team (Build, System Architect)
 
+> **Update (Dec 13, 2026):** merged into the redesigned marketplace UI (`demo/live-demo-polish`).
+> The form is now the full-screen `src/marketplace/SellScreen.tsx` (opened from the **Sell** button
+> in the tab bar), categories are the redesign's eight (Textbooks, Tutoring, Class Supplies,
+> Dorm & Life, Housing, Game Day, Apparel, Rides), and each listing has a preferred campus meetup
+> spot. Rules below are stated for the merged version.
+
 ## Context
 
 Selling is the main purpose of Hokie Trade (PRODUCT.md section 5.2), but the prototype
@@ -45,23 +51,23 @@ Constraints:
    `createListing`, `App` stores the new array and adds a conversation for the new ID.
    `updateConversation` and the thread screen fall back to `createConversation()` if a
    listing has no conversation yet.
-4. **Show the form as a modal** (`ListingForm.tsx`), opened from a "+ Sell" button in the
-   Browse top bar, following the same pattern as `MeetupForm`. It is only mounted while
+4. **Show the form as its own screen** (`src/marketplace/SellScreen.tsx` after the merge;
+   originally a `ListingForm` modal), opened from the "Sell" button in the tab bar. It is only mounted while
    open, so cancelling throws the draft away. The form calls `onSubmit(draft)` and
    displays any errors returned; it does not repeat the validation rules.
-5. **Use an icon picker instead of photo upload** for now (a fixed list of emoji). The
-   `emoji` field is where a photo URL would go later.
+5. **Use a category icon instead of photo upload** for now. A draft with no `emoji` gets
+   its category's icon. The `emoji` field is where a photo URL would go later.
 
 ### Data flow
 
 ```
-Browse "+ Sell" ──> ListingForm (modal, local draft state)
+Tab bar "Sell" ──> SellScreen (local draft state)
                          │ onSubmit(draft)
                          v
                     App.submitListing
                          │ createListing(listings, draft, email)   (owner + seller name; see ADR-0003)
                          │      └─ validateListing(draft)
-                         ├── errors ──> returned to ListingForm, shown per field
+                         ├── errors ──> returned to SellScreen, shown per field
                          └── ok ──> setListings(new array)
                                     setConversations({ ..., [id]: createConversation() })
                                     close modal
@@ -77,7 +83,8 @@ Browse search ──> filterListings(listings, query) ──> cards (newest firs
 | course | required for textbook/supplies; if present must match `DEPT 1234` (2-5 letters, 4 digits) |
 | price | required; `0`-`10000`, up to 2 decimals, optional leading `$` |
 | condition | required for physical items (not `service`); one of new / like-new / good / fair |
-| emoji | one of `LISTING_EMOJIS` |
+| emoji | optional; defaults to the category's icon |
+| meetSpot | optional; one of the `CAMPUS_LOCATIONS` names |
 | desc | optional, 500 characters max |
 
 ## Consequences

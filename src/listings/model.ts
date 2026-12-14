@@ -1,13 +1,23 @@
 /**
- * Pure listing logic: validation, creation, and search. No React imports, so
- * everything here is unit-testable with Node's built-in test runner.
+ * Pure listing logic: validation, creation, editing, status, and search.
+ * No React imports, so everything here is unit-testable with Node's built-in
+ * test runner. The marketplace UI (src/marketplace) renders this model.
  */
+import { CAMPUS_LOCATIONS } from '../meetups/model';
 
+/**
+ * The marketplace's eight categories. `needsCourse` items are tied to a class;
+ * `physical` items have a condition (tutoring, housing, and rides do not).
+ */
 export const LISTING_CATEGORIES = [
-  { id: 'textbook', label: 'Textbook' },
-  { id: 'supplies', label: 'Supplies' },
-  { id: 'dorm', label: 'Dorm Gear' },
-  { id: 'service', label: 'Service' },
+  { id: 'Textbooks', emoji: '📘', needsCourse: true, physical: true },
+  { id: 'Tutoring', emoji: '🧑‍🏫', needsCourse: false, physical: false },
+  { id: 'Class Supplies', emoji: '🧪', needsCourse: true, physical: true },
+  { id: 'Dorm & Life', emoji: '🛋️', needsCourse: false, physical: true },
+  { id: 'Housing', emoji: '🏠', needsCourse: false, physical: false },
+  { id: 'Game Day', emoji: '🏈', needsCourse: false, physical: true },
+  { id: 'Apparel', emoji: '🧥', needsCourse: false, physical: true },
+  { id: 'Rides', emoji: '🚗', needsCourse: false, physical: false },
 ] as const;
 
 export const LISTING_CONDITIONS = [
@@ -17,10 +27,9 @@ export const LISTING_CONDITIONS = [
   { id: 'fair', label: 'Fair' },
 ] as const;
 
-export const LISTING_EMOJIS = ['📘', '📐', '🧪', '💻', '🎒', '🛋️', '💡', '🧺', '🚲', '🎓'] as const;
-
 export type ListingCategory = (typeof LISTING_CATEGORIES)[number]['id'];
 export type ListingCondition = (typeof LISTING_CONDITIONS)[number]['id'];
+export type ListingStatus = 'active' | 'sold';
 
 export type Listing = {
   id: number;
@@ -30,17 +39,17 @@ export type Listing = {
   price: number;
   seller: string;
   desc: string;
+  /** Set for posted listings; mock listings derive it in marketplace/listings.ts. */
   category?: ListingCategory;
-  condition?: ListingCondition; // Omitted for services.
-  createdAt?: number;
+  condition?: ListingCondition; // Omitted for non-physical categories.
+  meetSpot?: string; // A CAMPUS_LOCATIONS name.
+  postedAt?: number;
   updatedAt?: number;
-  /** Normalized email of the student who posted it. Seed listings have none. */
+  /** Normalized email of the student who posted it. Mock listings have none. */
   ownerEmail?: string;
   /** Missing means 'active'. Sold listings are hidden from other students. */
   status?: ListingStatus;
 };
-
-export type ListingStatus = 'active' | 'sold';
 
 /** Raw form input. Everything is a string because it comes from TextInputs. */
 export type ListingDraft = {
@@ -49,14 +58,15 @@ export type ListingDraft = {
   price: string;
   category: string;
   condition: string;
-  emoji: string;
+  meetSpot: string;
+  emoji: string; // '' means "use the category's icon".
   desc: string;
 };
 
 export type ListingField = keyof ListingDraft;
 export type ListingErrors = Partial<Record<ListingField, string>>;
 
-export type ValidListing = Omit<Listing, 'id' | 'seller' | 'createdAt' | 'updatedAt' | 'ownerEmail' | 'status'> & {
+export type ValidListing = Omit<Listing, 'id' | 'seller' | 'postedAt' | 'updatedAt' | 'ownerEmail' | 'status'> & {
   category: ListingCategory;
 };
 
@@ -72,13 +82,16 @@ export const PRICE_MAX = 10000;
 const COURSE_PATTERN = /^([A-Za-z]{2,5})\s*-?\s*(\d{4})$/;
 const PRICE_PATTERN = /^\$?\s*(\d+)(\.\d{1,2})?$/;
 
-/** Courses are required for items that are tied to a class. */
-export const courseRequired = (category: string) =>
-  category === 'textbook' || category === 'supplies';
+const categoryInfo = (category: string) => LISTING_CATEGORIES.find(c => c.id === category);
 
-/** Services (tutoring, notes) have no physical condition. */
-export const conditionRequired = (category: string) =>
-  category !== '' && category !== 'service';
+/** Textbooks and class supplies must name the course they are for. */
+export const courseRequired = (category: string) => !!categoryInfo(category)?.needsCourse;
+
+/** Physical items need a condition; tutoring, housing, and rides do not. */
+export const conditionRequired = (category: string) => !!categoryInfo(category)?.physical;
+
+/** The default icon for a category, used when a listing has none of its own. */
+export const categoryEmoji = (category: string) => categoryInfo(category)?.emoji ?? '📦';
 
 /** "cs3704", "CS-3704", " cs  3704 " -> "CS 3704". Returns null if not a course number. */
 export function normalizeCourse(input: string): string | null {
@@ -87,7 +100,10 @@ export function normalizeCourse(input: string): string | null {
 }
 
 export function emptyListingDraft(): ListingDraft {
-  return { title: '', course: '', price: '', category: '', condition: '', emoji: LISTING_EMOJIS[0], desc: '' };
+  return {
+    title: '', course: '', price: '', category: '', condition: '',
+    meetSpot: CAMPUS_LOCATIONS[0].name, emoji: '', desc: '',
+  };
 }
 
 /** Validates raw form input and returns either field errors or a normalized listing. */
@@ -99,7 +115,7 @@ export function validateListing(draft: ListingDraft): ListingValidation {
   else if (title.length < TITLE_MIN) errors.title = `Title must be at least ${TITLE_MIN} characters.`;
   else if (title.length > TITLE_MAX) errors.title = `Title must be ${TITLE_MAX} characters or fewer.`;
 
-  const category = LISTING_CATEGORIES.find(c => c.id === draft.category)?.id;
+  const category = categoryInfo(draft.category)?.id;
   if (!category) errors.category = 'Choose a category.';
 
   let course = '';
@@ -108,7 +124,7 @@ export function validateListing(draft: ListingDraft): ListingValidation {
     if (normalized) course = normalized;
     else errors.course = 'Use a course number like CS 3704.';
   } else if (category && courseRequired(category)) {
-    errors.course = 'Textbooks and supplies need a course number, like CS 3704.';
+    errors.course = `${category} need a course number, like CS 3704.`;
   }
 
   let price = NaN;
@@ -126,16 +142,24 @@ export function validateListing(draft: ListingDraft): ListingValidation {
     if (!condition) errors.condition = 'Choose the item condition.';
   }
 
-  const emoji = LISTING_EMOJIS.find(e => e === draft.emoji);
-  if (!emoji) errors.emoji = 'Choose an icon for your listing.';
+  const meetSpot = draft.meetSpot.trim();
+  if (meetSpot && !CAMPUS_LOCATIONS.some(l => l.name === meetSpot)) {
+    errors.meetSpot = 'Choose one of the suggested campus meetup spots.';
+  }
 
   const desc = draft.desc.trim();
   if (desc.length > DESC_MAX) errors.desc = `Description must be ${DESC_MAX} characters or fewer.`;
 
-  if (Object.keys(errors).length > 0 || !category || !emoji) return { valid: false, errors };
+  if (Object.keys(errors).length > 0 || !category) return { valid: false, errors };
   return {
     valid: true,
-    value: { title, course, price, category, ...(condition ? { condition } : {}), emoji, desc },
+    value: {
+      title, course, price, category,
+      ...(condition ? { condition } : {}),
+      ...(meetSpot ? { meetSpot } : {}),
+      emoji: draft.emoji.trim() || categoryEmoji(category),
+      desc,
+    },
   };
 }
 
@@ -147,6 +171,7 @@ export type CreateListingResult =
  * Validates the draft and, if valid, returns a new array with the listing
  * first (Browse shows newest first). The input array is never mutated.
  * `sellerEmail` becomes the owner; the display name is its VT username.
+ * Pass every listing in the app so the new id cannot collide with any of them.
  */
 export function createListing(
   listings: readonly Listing[],
@@ -162,7 +187,7 @@ export function createListing(
     ...result.value,
     id,
     seller: sellerNameFromEmail(sellerEmail),
-    createdAt: now,
+    postedAt: now,
     status: 'active',
     ...(ownerEmail ? { ownerEmail } : {}),
   };
@@ -173,7 +198,7 @@ export function createListing(
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-/** Only the student who posted a listing may change it. Seed listings have no owner. */
+/** Only the student who posted a listing may change it. Mock listings have no owner. */
 export function isOwner(listing: Listing, viewerEmail: string): boolean {
   const viewer = normalizeEmail(viewerEmail);
   return !!viewer && !!listing.ownerEmail && listing.ownerEmail === viewer;
@@ -200,6 +225,7 @@ export function draftFromListing(listing: Listing): ListingDraft {
     price: String(listing.price),
     category: listing.category ?? '',
     condition: listing.condition ?? '',
+    meetSpot: listing.meetSpot ?? '',
     emoji: listing.emoji,
     desc: listing.desc,
   };
@@ -207,7 +233,7 @@ export function draftFromListing(listing: Listing): ListingDraft {
 
 /**
  * Replaces the editable fields of an owned listing. Identity (id, seller,
- * owner), creation time, status, and its position in Browse are kept.
+ * owner), post time, status, and its position in Browse are kept.
  */
 export function updateListing(
   listings: readonly Listing[],
@@ -220,10 +246,10 @@ export function updateListing(
   if (!found.listing) return { ok: false, reason: found.reason, listings: [...listings] };
   const result = validateListing(draft);
   if (!result.valid) return { ok: false, reason: 'invalid', errors: result.errors, listings: [...listings] };
-  const { id: keepId, seller, createdAt, ownerEmail, status } = found.listing;
+  const { id: keepId, seller, postedAt, ownerEmail, status } = found.listing;
   // Built from scratch so a field cleared in the form (e.g. condition when
-  // switching to Service) does not linger from the old version.
-  const listing: Listing = { ...result.value, id: keepId, seller, createdAt, ownerEmail, status, updatedAt: now };
+  // switching to Tutoring) does not linger from the old version.
+  const listing: Listing = { ...result.value, id: keepId, seller, postedAt, ownerEmail, status, updatedAt: now };
   return { ok: true, listing, listings: listings.map(l => (l.id === id ? listing : l)) };
 }
 
@@ -279,5 +305,8 @@ export function sellerNameFromEmail(email: string): string {
   return local || 'Verified student';
 }
 
-export const categoryLabel = (id?: string) => LISTING_CATEGORIES.find(c => c.id === id)?.label ?? '';
 export const conditionLabel = (id?: string) => LISTING_CONDITIONS.find(c => c.id === id)?.label ?? '';
+
+/** "$45", "$12.50", or "Free". */
+export const formatPrice = (price: number) =>
+  price === 0 ? 'Free' : `$${Number.isInteger(price) ? price : price.toFixed(2)}`;
