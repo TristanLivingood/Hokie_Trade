@@ -118,10 +118,8 @@ export function formatMeetupDateTime(startsAt: number): string {
 
 export function createConversation(): Conversation {
   return {
-    messages: [
-      { id: 'hello-seller', type: 'text', from: 'seller', text: 'Hey! Yes, the item is still available.' },
-      { id: 'hello-buyer', type: 'text', from: 'buyer', text: 'Great! Let’s find a time to meet.' },
-    ],
+    // Starts empty: the log begins with the first message or meetup proposal.
+    messages: [],
     proposals: {}, pendingId: null, confirmedId: null,
   };
 }

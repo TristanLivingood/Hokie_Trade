@@ -36,6 +36,11 @@ export default function ChatPanel({
         keyboardDismissMode="on-drag"
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         <Text style={styles.conversationLabel}>YOUR CONVERSATION</Text>
+        {conversation.messages.length === 0 ? (
+          <Text style={styles.event}>
+            No messages yet. Say hi to {viewer === 'buyer' ? seller : 'the buyer'} or propose a meetup to get started.
+          </Text>
+        ) : null}
         {conversation.messages.map(message => {
           if (message.type === 'event') {
             return <Text key={message.id} style={styles.event}>{message.text}</Text>;

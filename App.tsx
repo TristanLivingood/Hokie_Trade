@@ -12,7 +12,7 @@ import ProfileScreen from './src/marketplace/ProfileScreen';
 import SellScreen, { NewListing } from './src/marketplace/SellScreen';
 import TabBar, { Tab } from './src/marketplace/TabBar';
 import {
-  Listing, categoryOf, initials, listings, meetSpotOf, postedLabel, sellerRating, tintOf,
+  INITIAL_SAVED_IDS, Listing, PAST_TRADES, TradeRecord, categoryOf, createMyListings, initials, listings, meetSpotOf, postedLabel, sellerRating, tintOf,
 } from './src/marketplace/listings';
 import { colors } from './src/marketplace/theme';
 
@@ -27,11 +27,11 @@ export default function App() {
   const [codeError, setCodeError] = useState('');
   const [filters, setFilters] = useState<BrowseFilters>(DEFAULT_FILTERS);
   const [savedFilters, setSavedFilters] = useState<BrowseFilters>(DEFAULT_FILTERS);
-  const [saved, setSaved] = useState<Set<number>>(() => new Set());
-  const [myListings, setMyListings] = useState<Listing[]>([]);
+  const [saved, setSaved] = useState<Set<number>>(() => new Set(INITIAL_SAVED_IDS));
+  const [myListings, setMyListings] = useState<Listing[]>(() => createMyListings());
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
-  const [trades, setTrades] = useState(0);
+  const [trades, setTrades] = useState<TradeRecord[]>(PAST_TRADES);
   const [activeListing, setActiveListing] = useState<Listing | null>(null);
   const [conversations, setConversations] = useState<Record<number, Conversation>>(() =>
     Object.fromEntries(listings.map(listing => [listing.id, createConversation()]))
@@ -76,9 +76,19 @@ export default function App() {
     setScreen('home');
   };
 
+  const recordTrade = (l: Listing) => {
+    setTrades(previous => [{
+      id: `trade-${Date.now()}`, emoji: l.emoji, title: l.title, role: 'Bought', with: l.seller,
+      price: l.price, stars: rating || 5, when: 'Just now', spot: meetSpotOf(l),
+    }, ...previous]);
+    setToast('⭐ Thanks for rating! Trade added to your profile.');
+    later(() => setToast(''), 2600);
+    goHome('browse');
+  };
+
   const postListing = (item: NewListing) => {
     const listing: Listing = {
-      id: 1000 + myListings.length,
+      id: Math.max(999, ...myListings.map(m => m.id)) + 1,
       emoji: { Textbooks: '📘', Tutoring: '🧑‍🏫', 'Class Supplies': '🧪', 'Dorm & Life': '🛋️', Housing: '🏠', 'Game Day': '🏈', Apparel: '🧥', Rides: '🚗' }[item.category],
       title: item.title,
       course: item.course,
@@ -228,7 +238,8 @@ export default function App() {
           {tab === 'profile' ? (
             <ProfileScreen
               email={email}
-              listed={myListings.length}
+              myListings={myListings}
+              onOpen={openListing}
               saved={saved.size}
               trades={trades}
               onSignOut={() => { setCode(''); setScreen('login'); }}
@@ -354,7 +365,7 @@ export default function App() {
               </TouchableOpacity>
             ))}
           </View>
-          <TouchableOpacity style={styles.btn} onPress={() => { setTrades(n => n + 1); goHome('browse'); }}>
+          <TouchableOpacity style={styles.btn} onPress={() => recordTrade(activeListing)}>
             <Text style={styles.btnText}>Submit Rating</Text>
           </TouchableOpacity>
         </View>

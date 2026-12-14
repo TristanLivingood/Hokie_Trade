@@ -87,6 +87,55 @@ export const listings: Listing[] = [
   { id: 52, emoji: '📦', title: 'Move-Out Boxes + Packing Tape', course: '', price: 5, seller: 'Leah Morgan', desc: 'About 15 boxes from move-out week. Free tape. Pickup at Pritchard Hall.' },
 ];
 
+const HOUR = 3_600_000;
+
+/** The signed-in demo user's own listings, shown with "Your listing" and on Profile. */
+export function createMyListings(now = Date.now()): Listing[] {
+  return [
+    {
+      id: 1000, emoji: '📗', title: 'CS 2506 Computer Organization II Notes', course: 'CS 2506', price: 10,
+      seller: 'You', desc: 'My typed notes and pipeline diagrams from last semester. Helped a lot on the MIPS projects.',
+      category: 'Textbooks', meetSpot: 'Newman Library', postedAt: now - 3 * HOUR, mine: true,
+    },
+    {
+      id: 1001, emoji: '🧑‍🏫', title: 'MATH 2534 Discrete Math Tutoring', course: 'MATH 2534', price: 15,
+      seller: 'You', desc: 'Proofs, induction, and set theory help before exams. One hour sessions, weeknights.',
+      category: 'Tutoring', meetSpot: 'Squires Student Center', postedAt: now - 26 * HOUR, mine: true,
+    },
+    {
+      id: 1002, emoji: '🛏️', title: 'Maroon Twin XL Comforter Set', course: '', price: 18,
+      seller: 'You', desc: 'Comforter, sheets, and two pillowcases. Fits VT residence hall beds, washed and folded.',
+      category: 'Dorm & Life', meetSpot: 'Drillfield', postedAt: now - 50 * HOUR, mine: true,
+    },
+  ];
+}
+
+/** Listings the demo user has already saved when they sign in. */
+export const INITIAL_SAVED_IDS = [4, 14, 46, 21, 16];
+
+export type TradeRecord = {
+  id: string;
+  emoji: string;
+  title: string;
+  role: 'Bought' | 'Sold';
+  with: string;
+  price: number;
+  stars: number;
+  when: string;
+  spot: string;
+};
+
+/** The demo user's past trades, newest first. */
+export const PAST_TRADES: TradeRecord[] = [
+  { id: 't1', emoji: '📘', title: 'CS 2114 Data Structures Textbook', role: 'Sold', with: 'Aisha Thompson', price: 30, stars: 5, when: 'Nov 18', spot: 'Newman Library' },
+  { id: 't2', emoji: '🎟️', title: 'VT vs Virginia Football Ticket', role: 'Bought', with: 'Tyler Adams', price: 35, stars: 5, when: 'Nov 12', spot: 'Squires Student Center' },
+  { id: 't3', emoji: '🧮', title: 'TI-84 Plus Calculator', role: 'Sold', with: 'Mason Price', price: 60, stars: 5, when: 'Oct 29', spot: 'Drillfield' },
+  { id: 't4', emoji: '🪑', title: 'Desk Chair for West AJ', role: 'Bought', with: 'Ryan Foster', price: 25, stars: 4, when: 'Oct 3', spot: 'Squires Student Center' },
+  { id: 't5', emoji: '🧑‍🏫', title: 'CS 1114 Tutoring Session', role: 'Sold', with: 'Ella Young', price: 20, stars: 5, when: 'Sep 21', spot: 'Newman Library' },
+  { id: 't6', emoji: '🧥', title: 'VT Rain Jacket', role: 'Bought', with: 'Emily Park', price: 40, stars: 5, when: 'Sep 9', spot: 'Drillfield' },
+  { id: 't7', emoji: '📦', title: 'Move-In Storage Bins', role: 'Bought', with: 'Leah Morgan', price: 12, stars: 5, when: 'Aug 22', spot: 'Squires Student Center' },
+];
+
 /** Shown in the "Popular at VT this week" carousel. */
 export const FEATURED_IDS = [0, 46, 14, 4, 18, 7, 49];
 
