@@ -21,6 +21,27 @@ const listings: Listing[] = [
   { id: 0, emoji: '📘', title: 'CS 3704 Software Engineering Textbook', course: 'CS 3704', price: 45, seller: 'Jordan Carter', desc: 'Used one semester, no highlighting, matches current edition.' },
   { id: 1, emoji: '🛋️', title: 'Mini Fridge — dorm size', course: '', price: 60, seller: 'Maria Lopez', desc: '3.2 cu ft, barely used, pickup near West AJ.' },
   { id: 2, emoji: '📐', title: 'MATH 2114 Notes + Old Exams', course: 'MATH 2114', price: 15, seller: 'Sam Patel', desc: 'Full semester of notes plus two practice exams, PDF delivery.' },
+  { id: 3, emoji: '📗', title: 'CS 2114 Data Structures & Algorithms in Java', course: 'CS 2114', price: 35, seller: 'Ethan Brooks', desc: '6th edition, light pencil notes in chapters 3–5. Great for the BST and heap projects.' },
+  { id: 4, emoji: '🧮', title: 'TI-84 Plus CE Graphing Calculator', course: 'MATH 1225', price: 70, seller: 'Priya Nair', desc: 'Works perfectly, comes with charging cable and slide cover. Allowed on math exams.' },
+  { id: 5, emoji: '🧪', title: 'CHEM 1035 Lab Goggles + Lab Coat', course: 'CHEM 1035', price: 20, seller: 'Lucas Kim', desc: 'Size M coat, splash goggles meet lab requirements. Used one semester.' },
+  { id: 6, emoji: '📕', title: 'PHYS 2305 University Physics (Young & Freedman)', course: 'PHYS 2305', price: 55, seller: 'Hannah Wright', desc: '15th edition hardcover with Mastering Physics code already used. Clean pages.' },
+  { id: 7, emoji: '🧑‍🏫', title: 'CS 1114 Tutoring — 1 hour sessions', course: 'CS 1114', price: 20, seller: 'Aisha Thompson', desc: 'CS junior, TA-style help with Java basics and project debugging. Meet at Newman Library.' },
+  { id: 8, emoji: '📓', title: 'ECON 2005 Principles of Microeconomics', course: 'ECON 2005', price: 30, seller: 'Noah Bennett', desc: 'Mankiw 9th edition, a few highlighted pages. Includes my chapter summaries.' },
+  { id: 9, emoji: '🧑‍🏫', title: 'MATH 1226 Calc II Tutoring', course: 'MATH 1226', price: 18, seller: 'Grace Liu', desc: 'Math major, help with series, integrals, and exam prep. Evenings and weekends.' },
+  { id: 10, emoji: '📙', title: 'STAT 3005 Statistical Methods Textbook', course: 'STAT 3005', price: 25, seller: 'Daniel Ortiz', desc: 'Like new, never written in. Required for Statistical Methods this semester.' },
+  { id: 11, emoji: '💡', title: 'LED Desk Lamp with USB Port', course: '', price: 12, seller: 'Chloe Martin', desc: 'Three brightness levels, clamps onto dorm desks. Pickup at Pritchard Hall.' },
+  { id: 12, emoji: '🪑', title: 'Ergonomic Desk Chair', course: '', price: 40, seller: 'Ryan Foster', desc: 'Adjustable height and lumbar support. Moving off campus, must go by Friday.' },
+  { id: 13, emoji: '☕', title: 'Keurig K-Mini Coffee Maker', course: '', price: 35, seller: 'Olivia Reed', desc: 'Single-serve, fits on any dorm shelf. Includes reusable pod filter.' },
+  { id: 14, emoji: '🛏️', title: 'Twin XL Mattress Topper', course: '', price: 25, seller: 'Ben Carter', desc: '3 inch memory foam, washed cover included. Makes dorm beds actually comfortable.' },
+  { id: 15, emoji: '🖥️', title: '24" Dell Monitor + HDMI Cable', course: '', price: 80, seller: 'Kevin Huang', desc: '1080p, 75Hz, no dead pixels. Great second screen for coding.' },
+  { id: 16, emoji: '🚲', title: 'Hybrid Bike — great for campus', course: '', price: 120, seller: 'Megan Scott', desc: 'Medium frame, new tires and lock included. Rides well on the Huckleberry Trail.' },
+  { id: 17, emoji: '🧺', title: 'Shower Caddy + Laundry Hamper Set', course: '', price: 10, seller: 'Jasmine Cole', desc: 'Everything you need for communal bathrooms. Clean and ready to use.' },
+  { id: 18, emoji: '🎟️', title: 'VT Football Student Ticket — Homecoming', course: '', price: 30, seller: 'Tyler Adams', desc: 'Transfer through the VT ticket portal. Go Hokies!' },
+  { id: 19, emoji: '🧥', title: 'VT North Face Rain Jacket (M)', course: '', price: 45, seller: 'Emily Park', desc: 'Maroon with orange VT logo. Perfect for walking across the Drillfield in the rain.' },
+  { id: 20, emoji: '📘', title: 'ISE 2214 Manufacturing Processes Lab Kit', course: 'ISE 2214', price: 28, seller: 'Marcus Johnson', desc: 'Calipers, safety glasses, and lab notebook. Everything on the supply list.' },
+  { id: 21, emoji: '📒', title: 'CS 3214 Computer Systems Textbook', course: 'CS 3214', price: 50, seller: 'Sofia Rivera', desc: 'Bryant & O’Hallaron 3rd edition. Must-have for the shell and malloc projects.' },
+  { id: 22, emoji: '🎨', title: 'ART 1104 Drawing Supply Kit', course: 'ART 1104', price: 22, seller: 'Isabella Gray', desc: 'Sketchbook, charcoal set, graphite pencils, kneaded erasers. Barely used.' },
+  { id: 23, emoji: '🧑‍🏫', title: 'CHEM 1035 Exam Review Sessions', course: 'CHEM 1035', price: 15, seller: 'Jordan Carter', desc: 'Group review before each exam, practice problems included. Squires Student Center.' },
 ];
 
 type Screen = 'login' | 'verify' | 'browse' | 'detail' | 'thread' | 'rating';
@@ -30,6 +51,7 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [query, setQuery] = useState('');
   const [activeListing, setActiveListing] = useState<Listing | null>(null);
   const [conversations, setConversations] = useState<Record<number, Conversation>>(() =>
@@ -82,7 +104,19 @@ export default function App() {
       return;
     }
     setEmailError('');
+    setCode('');
+    setCodeError('');
     setScreen('verify');
+  };
+
+  // Demo only: any 6-digit code is accepted (no email is actually sent).
+  const handleVerify = () => {
+    if (!/^\d{6}$/.test(code)) {
+      setCodeError('Enter the 6-digit code from your email.');
+      return;
+    }
+    setCodeError('');
+    setScreen('browse');
   };
 
   // ---------- LOGIN ----------
@@ -123,15 +157,19 @@ export default function App() {
           <Text style={styles.tagline}>We sent a 6-digit code to {email}.</Text>
           <Text style={styles.fieldLabel}>Verification code</Text>
           <TextInput
-            style={styles.field}
-            placeholder="123456"
+            style={[styles.field, codeError ? styles.fieldError : null]}
+            placeholder="••••••"
             placeholderTextColor="#D9B9A6"
             keyboardType="number-pad"
+            secureTextEntry
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
             value={code}
-            onChangeText={setCode}
+            onChangeText={(t) => { setCode(t.replace(/\D/g, '')); if (codeError) setCodeError(''); }}
             maxLength={6}
           />
-          <TouchableOpacity style={styles.btn} onPress={() => setScreen('browse')}>
+          {codeError ? <Text style={styles.errorText}>{codeError}</Text> : null}
+          <TouchableOpacity style={styles.btn} onPress={handleVerify}>
             <Text style={styles.btnText}>Verify</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setScreen('login')}>
@@ -156,7 +194,15 @@ export default function App() {
             value={query}
             onChangeText={setQuery}
           />
-          <ScrollView style={{ marginTop: 16 }}>
+          <Text style={[styles.cardMeta, { marginTop: 12 }]}>
+            {filtered.length} {filtered.length === 1 ? 'listing' : 'listings'}{query ? ` for “${query}”` : ' from verified Hokies'}
+          </Text>
+          <ScrollView style={{ marginTop: 8 }}>
+            {filtered.length === 0 ? (
+              <Text style={[styles.cardMeta, { textAlign: 'center', marginTop: 24 }]}>
+                No listings match “{query}” yet. Try a course number like CS 3704.
+              </Text>
+            ) : null}
             {filtered.map(l => (
               <TouchableOpacity key={l.id} style={styles.card} onPress={() => openListing(l)}>
                 <Text style={{ fontSize: 28 }}>{l.emoji}</Text>
