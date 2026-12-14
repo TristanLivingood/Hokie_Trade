@@ -66,7 +66,7 @@ export default function ProfileScreen({ email, myListings, onOpen, saved, trades
       ))}
       <View style={styles.card}>
         <Row icon="🛡️" text="Only @vt.edu students can message you" />
-        <Row icon="📍" text="Meet at Newman, Squires, or the Drillfield" />
+        <Row icon="📍" text="Meet at 14 public VT spots, from Newman to the Duck Pond" />
         <Row icon="⭐" text="Rate every trade to build trust" />
       </View>
       <TouchableOpacity style={styles.signOut} onPress={onSignOut}>

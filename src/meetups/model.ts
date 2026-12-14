@@ -6,6 +6,17 @@ export const CAMPUS_LOCATIONS = [
   { id: 'newman', name: 'Newman Library', detail: 'Main entrance' },
   { id: 'squires', name: 'Squires Student Center', detail: 'Main entrance' },
   { id: 'drillfield', name: 'Drillfield', detail: 'Burruss Hall side' },
+  { id: 'torgersen', name: 'Torgersen Hall', detail: 'Torgersen Bridge study area' },
+  { id: 'goodwin', name: 'Goodwin Hall', detail: 'Main atrium' },
+  { id: 'mcbryde', name: 'McBryde Hall', detail: 'First-floor lobby' },
+  { id: 'owens', name: 'Owens Food Court', detail: 'Main dining room' },
+  { id: 'd2', name: 'D2 at Dietrick Hall', detail: 'Dietrick main entrance' },
+  { id: 'turner', name: 'Turner Place at Lavery Hall', detail: 'Lavery Hall lobby' },
+  { id: 'westend', name: 'West End Market', detail: 'Cochrane Hall entrance' },
+  { id: 'mccomas', name: 'McComas Hall', detail: 'Rec center front entrance' },
+  { id: 'moss', name: 'Moss Arts Center', detail: 'Main lobby on Alumni Mall' },
+  { id: 'glc', name: 'Graduate Life Center', detail: 'Donaldson Brown main lobby' },
+  { id: 'duckpond', name: 'Duck Pond', detail: 'Gazebo, daylight hours only' },
 ] as const;
 
 export type MeetupDetails = {
